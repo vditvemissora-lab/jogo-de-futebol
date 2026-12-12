@@ -1,22 +1,22 @@
 {
-  "name": "Campo Realista - App",
-  "short_name": "CampoReal",
-  "description": "Protótipo de jogo de futebol com handicap inicial configurável, faixa de competitividade e recompensa proporcional.",
+  "name": "Pro League 3D Soccer",
+  "short_name": "ProLeague3D",
+  "description": "Simulador 3D de Futebol com Estádio e Gestão",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#080d14",
-  "theme_color": "#0e7c42",
+  "background_color": "#060b14",
+  "theme_color": "#060b14",
   "icons": [
     {
-      "src": "./icons/icon-192.png",
+      "src": "https://cdn-icons-png.flaticon.com/512/53/53283.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "./icons/icon-512.png",
+      "src": "https://cdn-icons-png.flaticon.com/512/53/53283.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
