@@ -1,11 +1,10 @@
 import { FIELD_W, FIELD_H, gameState } from './state.js';
 
 export function createWorld(scene) {
-  // Iluminação
   const ambientLight = new THREE.AmbientLight(0x90a4ae, 0.65);
   scene.add(ambientLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffffff, 1.1);
+  const sunLight = new THREE.DirectionalLight(0xffffff, 1.15);
   sunLight.position.set(60, 110, 50);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
@@ -20,13 +19,12 @@ export function createWorld(scene) {
 
   const floodlights = [];
   [[-58, 38, -42], [58, 38, -42], [-58, 38, 42], [58, 38, 42]].forEach(([x, y, z]) => {
-    const spot = new THREE.SpotLight(0xe0f2fe, 0.9, 220, Math.PI / 3, 0.4, 1);
+    const spot = new THREE.SpotLight(0xe0f2fe, 0.95, 220, Math.PI / 3, 0.4, 1);
     spot.position.set(x, y, z);
     scene.add(spot);
     floodlights.push(spot);
   });
 
-  // Textura procedural do gramado
   function createPitchTexture(pattern) {
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
@@ -83,6 +81,20 @@ export function createWorld(scene) {
   pitchMesh.receiveShadow = true;
   scene.add(pitchMesh);
 
+  // Placas de publicidade ao redor do gramado
+  const boardMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 });
+  [-1, 1].forEach((dir) => {
+    const sideBoard = new THREE.Mesh(new THREE.BoxGeometry(FIELD_W + 4, 1.1, 0.4), boardMat);
+    sideBoard.position.set(0, 0.55, dir * (FIELD_H / 2 + 2.2));
+    sideBoard.castShadow = true;
+    scene.add(sideBoard);
+
+    const endBoard = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, FIELD_H + 4), boardMat);
+    endBoard.position.set(dir * (FIELD_W / 2 + 3.2), 0.55, 0);
+    endBoard.castShadow = true;
+    scene.add(endBoard);
+  });
+
   // Pista e Solo Urbano
   const trackMat = new THREE.MeshStandardMaterial({ color: gameState.trackColor, roughness: 0.9 });
   const trackMesh = new THREE.Mesh(new THREE.BoxGeometry(132, 0.4, 92), trackMat);
@@ -112,7 +124,7 @@ export function createWorld(scene) {
     scene.add(lPost, rPost, bar);
   });
 
-  // Estádio Evolutivo
+  // Estádio Evolutivo com degraus nas arquibancadas
   const stadiumGroup = new THREE.Group();
   scene.add(stadiumGroup);
 
@@ -120,19 +132,25 @@ export function createWorld(scene) {
     while (stadiumGroup.children.length > 0) stadiumGroup.remove(stadiumGroup.children[0]);
 
     const concreteMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
-    const seatMat = new THREE.MeshStandardMaterial({ color: gameState.teamColor, roughness: 0.6 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.4, roughness: 0.4 });
+    const seatMat = new THREE.MeshStandardMaterial({ color: gameState.teamColor, roughness: 0.55 });
+    const stepMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.35, roughness: 0.4 });
 
     for (let t = 0; t < level; t++) {
-      const offset = t * 5.5;
+      const offset = t * 6.0;
       const height = 6 + t * 5.5;
 
       [-1, 1].forEach((dir) => {
+        // Arquibancada + degrau frontal
         const stand = new THREE.Mesh(new THREE.BoxGeometry(124 + offset * 2, 5, 8), seatMat);
         stand.position.set(0, height - 2.5, dir * (46 + offset));
         stand.castShadow = true;
         stand.receiveShadow = true;
         stadiumGroup.add(stand);
+
+        const step = new THREE.Mesh(new THREE.BoxGeometry(124 + offset * 2, 2.5, 3.5), stepMat);
+        step.position.set(0, height - 3.75, dir * (41.5 + offset));
+        stadiumGroup.add(step);
 
         const wall = new THREE.Mesh(new THREE.BoxGeometry(126 + offset * 2, height, 1.5), concreteMat);
         wall.position.set(0, height / 2, dir * (50 + offset));
@@ -152,8 +170,9 @@ export function createWorld(scene) {
     if (level >= 2) {
       const roofY = 6 + level * 5.5 + 2;
       [-1, 1].forEach((dir) => {
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(136, 0.8, 14), roofMat);
-        roof.position.set(0, roofY, dir * (48 + (level - 1) * 4));
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(138, 0.9, 15), roofMat);
+        roof.position.set(0, roofY, dir * (48 + (level - 1) * 4.5));
+        roof.castShadow = true;
         stadiumGroup.add(roof);
       });
     }
@@ -161,7 +180,7 @@ export function createWorld(scene) {
     [[-66, -46], [66, -46], [-66, 46], [66, 46]].forEach(([x, z]) => {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 36), concreteMat);
       pole.position.set(x, 18, z);
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 1.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 1.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
       panel.position.set(x, 36, z);
       panel.lookAt(0, 0, 0);
       stadiumGroup.add(pole, panel);
@@ -170,18 +189,25 @@ export function createWorld(scene) {
 
   // Cidade ao redor
   const buildingMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+  const roofAccentMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
   const windowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-  for (let i = 0; i < 85; i++) {
-    const angle = (i / 85) * Math.PI * 2;
+
+  for (let i = 0; i < 90; i++) {
+    const angle = (i / 90) * Math.PI * 2;
     const radius = 128 + (i % 7) * 28;
     const bx = Math.cos(angle) * radius;
     const bz = Math.sin(angle) * radius;
-    const bh = 14 + ((i * 17) % 45);
+    const bh = 14 + ((i * 17) % 48);
     const bw = 12 + (i % 8);
+
     const bMesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), buildingMat);
     bMesh.position.set(bx, bh / 2 - 0.4, bz);
     bMesh.castShadow = true;
     scene.add(bMesh);
+
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.6, 1.0, bw + 0.6), roofAccentMat);
+    cap.position.set(bx, bh - 0.2, bz);
+    scene.add(cap);
 
     if (i % 2 === 0) {
       const win = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.2, 1.2, bw + 0.2), windowMat);
@@ -195,7 +221,7 @@ export function createWorld(scene) {
       scene.background.set(0x060b14);
       scene.fog.color.set(0x060b14);
       sunLight.intensity = 0.65;
-      floodlights.forEach((f) => (f.intensity = 1.0));
+      floodlights.forEach((f) => (f.intensity = 1.05));
     } else if (mode === 'sunset') {
       scene.background.set(0x7c2d12);
       scene.fog.color.set(0x7c2d12);
@@ -223,4 +249,4 @@ export function createWorld(scene) {
     },
     setTrackColor: (hex) => trackMat.color.set(hex)
   };
-      }
+}
