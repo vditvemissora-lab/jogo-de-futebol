@@ -16,7 +16,6 @@ function createNameTagSprite(text, isControlled) {
   ctx.textAlign = 'center';
   ctx.fillText(text, 128, 40);
 
-  // Setinha indicadora
   ctx.fillStyle = isControlled ? '#38bdf8' : '#94a3b8';
   ctx.beginPath();
   ctx.moveTo(116, 58);
@@ -28,31 +27,57 @@ function createNameTagSprite(text, isControlled) {
   const texture = new THREE.CanvasTexture(canvas);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
   sprite.scale.set(4.5, 1.7, 1);
-  sprite.position.y = 3.2;
+  sprite.position.y = 3.35;
   return sprite;
 }
 
 function createPlayerMesh(scene, playerData, colorHex, isHome, startCoords) {
   const group = new THREE.Group();
-  const jerseyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.6 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xd99b66, roughness: 0.7 });
-  const shortsMat = new THREE.MeshStandardMaterial({ color: isHome ? 0xffffff : 0x111827 });
 
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.95, 12), jerseyMat);
-  torso.position.y = 1.25;
+  const jerseyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.55 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xd99b66, roughness: 0.65 });
+  const shortsMat = new THREE.MeshStandardMaterial({ color: isHome ? 0xf8fafc : 0x0f172a, roughness: 0.7 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: isHome ? 0x38bdf8 : 0xfacc15, roughness: 0.4 });
+
+  // Tronco + ombros
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.38), jerseyMat);
+  torso.position.y = 1.32;
   torso.castShadow = true;
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), skinMat);
-  head.position.y = 1.95;
+  // Cabeça
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 16), skinMat);
+  head.position.y = 2.04;
   head.castShadow = true;
 
-  const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.85, 8), shortsMat);
-  leftLeg.position.set(-0.14, 0.42, 0);
-  const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.85, 8), shortsMat);
-  rightLeg.position.set(0.14, 0.42, 0);
+  // Braços esquerdo e direito
+  const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.68, 0.16), skinMat);
+  leftArm.position.set(-0.44, 1.32, 0);
+  leftArm.castShadow = true;
 
+  const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.68, 0.16), skinMat);
+  rightArm.position.set(0.44, 1.32, 0);
+  rightArm.castShadow = true;
+
+  // Pernas + calção + chuteiras
+  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.84, 0.22), shortsMat);
+  leftLeg.position.set(-0.17, 0.44, 0);
+  leftLeg.castShadow = true;
+
+  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.84, 0.22), shortsMat);
+  rightLeg.position.set(0.17, 0.44, 0);
+  rightLeg.castShadow = true;
+
+  const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.34), bootMat);
+  leftBoot.position.set(0, -0.38, 0.06);
+  leftLeg.add(leftBoot);
+
+  const rightBoot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.34), bootMat);
+  rightBoot.position.set(0, -0.38, 0.06);
+  rightLeg.add(rightBoot);
+
+  // Indicador no chão para o jogador controlado
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.55, 0.75, 24),
+    new THREE.RingGeometry(0.58, 0.8, 24),
     new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
   );
   ring.rotation.x = -Math.PI / 2;
@@ -61,13 +86,15 @@ function createPlayerMesh(scene, playerData, colorHex, isHome, startCoords) {
 
   const tag = createNameTagSprite(`${playerData.num} ${playerData.name}`, false);
 
-  group.add(torso, head, leftLeg, rightLeg, ring, tag);
+  group.add(torso, head, leftArm, rightArm, leftLeg, rightLeg, ring, tag);
   group.position.set(startCoords[0], 0, startCoords[1]);
   scene.add(group);
 
   return {
     group,
     torso,
+    leftArm,
+    rightArm,
     leftLeg,
     rightLeg,
     ring,
@@ -81,7 +108,7 @@ function createPlayerMesh(scene, playerData, colorHex, isHome, startCoords) {
 export function createEntities(scene) {
   const ballMesh = new THREE.Mesh(
     new THREE.SphereGeometry(0.32, 24, 24),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28 })
   );
   ballMesh.position.set(0, 0.32, 0);
   ballMesh.castShadow = true;
