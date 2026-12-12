@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0e7c42" />
+  <title>Campo Realista — Match Engine</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud-top">
+      <div class="hud-left">
+        <span class="badge" id="handicap-badge">Handicap inicial: ATIVO (0/5)</span>
+        <span class="pill" id="coins-pill">💰 100 pts</span>
+        <span class="pill muted" id="stats-pill">OVR 50 • Faixa ±20%</span>
+      </div>
+      <div class="hud-right">
+        <button type="button" class="chip-btn" id="btn-menu-toggle" onclick="toggleDrawer()">☰ Menu & Regras</button>
+        <button type="button" class="chip-btn install" id="install-btn" style="display:none;">📲 Instalar</button>
+      </div>
+    </header>
+
+    <section class="scoreboard-bar" aria-label="Placar da partida">
+      <div class="team-box home">
+        <span class="team-tag">VOCÊ</span>
+        <strong class="team-name" id="home-name">ELENCO VM</strong>
+        <span class="team-ovr" id="home-ovr">FORÇA 50</span>
+      </div>
+
+      <div class="score-center">
+        <div class="score-digits">
+          <span id="score-home">0</span>
+          <span class="sep">:</span>
+          <span id="score-away">0</span>
+        </div>
+        <div class="clock-line">
+          <span id="match-clock">00'</span>
+          <span class="dot">•</span>
+          <span id="match-mode-label">PRONTO</span>
+        </div>
+      </div>
+
+      <div class="team-box away">
+        <span class="team-tag">RIVAL</span>
+        <strong class="team-name" id="away-name">RIVAL FC</strong>
+        <span class="team-ovr" id="away-ovr">FORÇA --</span>
+      </div>
+    </section>
+
+    <main class="pitch-stage">
+      <canvas id="pitch-canvas" width="960" height="580"></canvas>
+
+      <div class="commentary-banner" id="commentary-banner">
+        Escolha um modo no menu ou aperte <strong>Iniciar Partida</strong> para entrar em campo.
+      </div>
+
+      <div class="overlay-card hidden" id="match-overlay">
+        <h2 id="overlay-title">Fim de Partida</h2>
+        <p id="overlay-summary"></p>
+        <div class="overlay-actions">
+          <button type="button" class="btn primary" onclick="startMatch(lastMode)">Jogar Novamente</button>
+          <button type="button" class="btn secondary" onclick="hideOverlay()">Voltar ao Campo</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="controls-bar">
+      <div class="dpad-area" aria-label="Direcionais">
+        <button type="button" class="pad-btn up" data-dir="up">▲</button>
+        <button type="button" class="pad-btn left" data-dir="left">◀</button>
+        <button type="button" class="pad-btn right" data-dir="right">▶</button>
+        <button type="button" class="pad-btn down" data-dir="down">▼</button>
+      </div>
+
+      <div class="center-actions">
+        <button type="button" class="btn primary sm" id="btn-start-match" onclick="startMatch('career')">▶ Iniciar Partida</button>
+        <button type="button" class="btn secondary sm" id="btn-pause-match" onclick="togglePause()">⏸ Pausar</button>
+      </div>
+
+      <div class="action-buttons" aria-label="Comandos de jogo">
+        <button type="button" class="act-btn pass" id="btn-pass" onclick="triggerPass()">PASSE<small>[J / Z]</small></button>
+        <button type="button" class="act-btn shoot" id="btn-shoot" onclick="triggerShoot()">CHUTE<small>[K / X]</small></button>
+        <button type="button" class="act-btn sprint" id="btn-sprint" onmousedown="setSprint(true)" onmouseup="setSprint(false)" onmouseleave="setSprint(false)" ontouchstart="setSprint(true)" ontouchend="setSprint(false)">PIQUE<small>[L / Shift]</small></button>
+      </div>
+    </footer>
+  </div>
+
+  <aside class="drawer hidden" id="menu-drawer">
+    <div class="drawer-card">
+      <div class="drawer-head">
+        <h2>Modos, Faixa & Regras</h2>
+        <button type="button" class="close-btn" onclick="toggleDrawer()">✕</button>
+      </div>
+
+      <div class="drawer-section">
+        <label class="sec-label">Faixa de competitividade (±% de força)</label>
+        <div class="range-grid">
+          <button type="button" class="range-btn" data-range="10" onclick="setCompetitiveness(10)">±10% Foco</button>
+          <button type="button" class="range-btn active" data-range="20" onclick="setCompetitiveness(20)">±20% Padrão</button>
+          <button type="button" class="range-btn" data-range="30" onclick="setCompetitiveness(30)">±30% Aberto</button>
+        </div>
+        <p class="hint" id="range-hint">Rival mais forte dentro da faixa paga mais; rival mais fraco paga menos.</p>
+      </div>
+
+      <div class="drawer-section">
+        <label class="sec-label">Modos de jogo</label>
+        <div class="mode-stack">
+          <button type="button" class="btn primary" onclick="startFromDrawer('career')">🏆 Modo Carreira</button>
+          <button type="button" class="btn primary" onclick="startFromDrawer('online')">🌐 Modo Online (Pareamento na Faixa)</button>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <label class="sec-label">Jogar com Amigo (Código de Sala)</label>
+        <div class="friend-row">
+          <button type="button" class="btn secondary sm" onclick="createFriendRoom()">Gerar Código</button>
+          <input type="text" id="friend-code-input" maxlength="6" placeholder="CÓDIGO" />
+          <button type="button" class="btn secondary sm" onclick="joinFriendRoom()">Entrar</button>
+        </div>
+        <p class="hint" id="friend-room-status">Nenhuma sala ativa.</p>
+      </div>
+
+      <div class="drawer-section rules-box">
+        <label class="sec-label">Simulação limpa (sem script artificial)</label>
+        <p class="hint">
+          • <strong>Handicap inicial:</strong> ativo apenas nas 5 primeiras partidas para novatos; após a 5ª partida, simulação pura baseada na força real e posicionamento.<br/>
+          • <strong>Recompensa proporcional:</strong> enfrentar adversário mais forte dentro da faixa aumenta os pontos; rival mais fraco reduz.<br/>
+          • <strong>Controles:</strong> WASD / Setas para mover, <strong>Z / J</strong> para passe ou troca de jogador, <strong>X / K</strong> para chutar, <strong>Shift / L</strong> para pique.
+        </p>
+      </div>
+    </div>
+  </aside>
+
+  <script src="./game.js"></script>
+</body>
+</html>
