@@ -3,11 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0e7c42" />
-  <title>Campo Realista — Match Engine</title>
-  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0b1f15" />
+  <title>Campo Realista 3D Ultra — Teste</title>
   <link rel="stylesheet" href="./style.css" />
-  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -18,8 +17,10 @@
         <span class="pill muted" id="stats-pill">OVR 50 • Faixa ±20%</span>
       </div>
       <div class="hud-right">
-        <button type="button" class="chip-btn" id="btn-menu-toggle" onclick="toggleDrawer()">☰ Menu & Regras</button>
-        <button type="button" class="chip-btn install" id="install-btn" style="display:none;">📲 Instalar</button>
+        <button type="button" class="chip-btn gfx-btn" id="btn-gfx" onclick="cycleGraphicsPreset()">⚡ Gráficos: Ultra</button>
+        <button type="button" class="chip-btn cam-btn" id="btn-cam" onclick="cycleCamera()">🎥 Câm: Broadcast TV</button>
+        <button type="button" class="chip-btn spec-btn" id="btn-spectrum" onclick="cycleSpectrum()">🌈 RGB Padrão</button>
+        <button type="button" class="chip-btn" id="btn-menu-toggle" onclick="toggleDrawer()">☰ Menu</button>
       </div>
     </header>
 
@@ -39,7 +40,9 @@
         <div class="clock-line">
           <span id="match-clock">00'</span>
           <span class="dot">•</span>
-          <span id="match-mode-label">PRONTO</span>
+          <span id="match-mode-label">TESTE 3D</span>
+          <span class="dot">•</span>
+          <span id="fps-counter">60 FPS</span>
         </div>
       </div>
 
@@ -50,13 +53,15 @@
       </div>
     </section>
 
-    <main class="pitch-stage">
-      <canvas id="pitch-canvas" width="960" height="580"></canvas>
-
-      <div class="commentary-banner" id="commentary-banner">
-        Escolha um modo no menu ou aperte <strong>Iniciar Partida</strong> para entrar em campo.
+    <main class="pitch-stage" id="pitch-stage">
+      <div id="webgl-container"></div>
+      <canvas id="radar-canvas" width="160" height="104" aria-label="Radar tático"></canvas>
+      <div class="power-meter-wrap" id="power-meter-wrap">
+        <div class="power-meter-fill" id="power-meter-fill"></div>
       </div>
-
+      <div class="commentary-banner" id="commentary-banner">
+        Pasta <strong>teste</strong> pronta! Clique em <strong>Iniciar Partida</strong> ou use <strong>[C]</strong>, <strong>[V]</strong> e <strong>[G]</strong>.
+      </div>
       <div class="overlay-card hidden" id="match-overlay">
         <h2 id="overlay-title">Fim de Partida</h2>
         <p id="overlay-summary"></p>
@@ -78,12 +83,18 @@
       <div class="center-actions">
         <button type="button" class="btn primary sm" id="btn-start-match" onclick="startMatch('career')">▶ Iniciar Partida</button>
         <button type="button" class="btn secondary sm" id="btn-pause-match" onclick="togglePause()">⏸ Pausar</button>
+        <button type="button" class="btn secondary sm" id="btn-replay" onclick="triggerInstantReplay()">⏪ Replay</button>
       </div>
 
       <div class="action-buttons" aria-label="Comandos de jogo">
-        <button type="button" class="act-btn pass" id="btn-pass" onclick="triggerPass()">PASSE<small>[J / Z]</small></button>
-        <button type="button" class="act-btn shoot" id="btn-shoot" onclick="triggerShoot()">CHUTE<small>[K / X]</small></button>
-        <button type="button" class="act-btn sprint" id="btn-sprint" onmousedown="setSprint(true)" onmouseup="setSprint(false)" onmouseleave="setSprint(false)" ontouchstart="setSprint(true)" ontouchend="setSprint(false)">PIQUE<small>[L / Shift]</small></button>
+        <button type="button" class="act-btn through" onclick="triggerThroughBall()">ENFIADA<small>[I]</small></button>
+        <button type="button" class="act-btn pass" onclick="triggerPass()">PASSE<small>[Z / J]</small></button>
+        <button type="button" class="act-btn shoot"
+          onmousedown="startChargeShot()" onmouseup="releaseChargeShot()" onmouseleave="cancelChargeShot()"
+          ontouchstart="startChargeShot()" ontouchend="releaseChargeShot()">CHUTE<small>[X / K]</small></button>
+        <button type="button" class="act-btn sprint"
+          onmousedown="setSprint(true)" onmouseup="setSprint(false)" onmouseleave="setSprint(false)"
+          ontouchstart="setSprint(true)" ontouchend="setSprint(false)">PIQUE<small>[Shift]</small></button>
       </div>
     </footer>
   </div>
@@ -91,45 +102,26 @@
   <aside class="drawer hidden" id="menu-drawer">
     <div class="drawer-card">
       <div class="drawer-head">
-        <h2>Modos, Faixa & Regras</h2>
+        <h2>Gráficos & Configurações</h2>
         <button type="button" class="close-btn" onclick="toggleDrawer()">✕</button>
       </div>
-
       <div class="drawer-section">
-        <label class="sec-label">Faixa de competitividade (±% de força)</label>
+        <label class="sec-label">Preset gráfico</label>
         <div class="range-grid">
-          <button type="button" class="range-btn" data-range="10" onclick="setCompetitiveness(10)">±10% Foco</button>
-          <button type="button" class="range-btn active" data-range="20" onclick="setCompetitiveness(20)">±20% Padrão</button>
-          <button type="button" class="range-btn" data-range="30" onclick="setCompetitiveness(30)">±30% Aberto</button>
+          <button type="button" class="range-btn gfx-opt" data-gfx="ultra" onclick="setGraphicsPreset('ultra')">Ultra</button>
+          <button type="button" class="range-btn gfx-opt" data-gfx="balanced" onclick="setGraphicsPreset('balanced')">Equilibrado</button>
+          <button type="button" class="range-btn gfx-opt" data-gfx="performance" onclick="setGraphicsPreset('performance')">Alto FPS</button>
+        </div>
+        <p class="hint" id="gfx-hint">Ultra ativa sombras de alta resolução e iluminação PBR completa.</p>
+      </div>
+      <div class="drawer-section">
+        <label class="sec-label">Faixa de competitividade</label>
+        <div class="range-grid">
+          <button type="button" class="range-btn" data-range="10" onclick="setCompetitiveness(10)">±10%</button>
+          <button type="button" class="range-btn active" data-range="20" onclick="setCompetitiveness(20)">±20%</button>
+          <button type="button" class="range-btn" data-range="30" onclick="setCompetitiveness(30)">±30%</button>
         </div>
         <p class="hint" id="range-hint">Rival mais forte dentro da faixa paga mais; rival mais fraco paga menos.</p>
-      </div>
-
-      <div class="drawer-section">
-        <label class="sec-label">Modos de jogo</label>
-        <div class="mode-stack">
-          <button type="button" class="btn primary" onclick="startFromDrawer('career')">🏆 Modo Carreira</button>
-          <button type="button" class="btn primary" onclick="startFromDrawer('online')">🌐 Modo Online (Pareamento na Faixa)</button>
-        </div>
-      </div>
-
-      <div class="drawer-section">
-        <label class="sec-label">Jogar com Amigo (Código de Sala)</label>
-        <div class="friend-row">
-          <button type="button" class="btn secondary sm" onclick="createFriendRoom()">Gerar Código</button>
-          <input type="text" id="friend-code-input" maxlength="6" placeholder="CÓDIGO" />
-          <button type="button" class="btn secondary sm" onclick="joinFriendRoom()">Entrar</button>
-        </div>
-        <p class="hint" id="friend-room-status">Nenhuma sala ativa.</p>
-      </div>
-
-      <div class="drawer-section rules-box">
-        <label class="sec-label">Simulação limpa (sem script artificial)</label>
-        <p class="hint">
-          • <strong>Handicap inicial:</strong> ativo apenas nas 5 primeiras partidas para novatos; após a 5ª partida, simulação pura baseada na força real e posicionamento.<br/>
-          • <strong>Recompensa proporcional:</strong> enfrentar adversário mais forte dentro da faixa aumenta os pontos; rival mais fraco reduz.<br/>
-          • <strong>Controles:</strong> WASD / Setas para mover, <strong>Z / J</strong> para passe ou troca de jogador, <strong>X / K</strong> para chutar, <strong>Shift / L</strong> para pique.
-        </p>
       </div>
     </div>
   </aside>
