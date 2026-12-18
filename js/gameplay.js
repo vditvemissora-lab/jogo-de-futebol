@@ -5,7 +5,7 @@ export function setupGameplay(entities, camera, onGoalScored) {
   const BALL_RADIUS = 0.55;
   const inputVec = { x: 0, z: 0 };
   const keys = {};
-  let aiKickCooldown = 0;
+  let aiKickCooldown = 2.0; // Impede o rival de chutar no segundo zero do pontapé inicial
 
   // Marcador no chão sob a bola para facilitar a leitura em movimento
   const ballMarker = new THREE.Mesh(
@@ -126,10 +126,10 @@ export function setupGameplay(entities, camera, onGoalScored) {
     ballMesh.position.set(0, BALL_RADIUS, 0);
     ballVel.set(0, 0, 0);
     ballMarker.position.set(0, 0.15, 0);
+    aiKickCooldown = 1.5;
   }
 
   function update(dt) {
-    // Proteção contra dt inválido
     const safeDt = Math.min(Math.max(dt, 0.001), 0.05);
     if (aiKickCooldown > 0) aiKickCooldown -= safeDt;
 
@@ -217,14 +217,14 @@ export function setupGameplay(entities, camera, onGoalScored) {
       if (Math.hypot(dx, dz) > 0.3) ap.group.rotation.y = Math.atan2(dx, dz);
       animateLegs(ap, Math.hypot(dx, dz), safeDt);
 
-      // Chute mais fraco e cooldown maior para evitar que a bola saia disparada
+      // Só chuta se o cooldown estiver zerado
       if (idx !== 0 && aiKickCooldown <= 0 && ap.group.position.distanceTo(ballMesh.position) < 1.35) {
         ballVel.set(-8, 1.0, (Math.random() - 0.5) * 4);
         aiKickCooldown = 1.2;
       }
     });
 
-    // 4. Física da Bola (agora usando safeDt corretamente)
+    // 4. Física da Bola
     if (
       !Number.isFinite(ballMesh.position.x) ||
       !Number.isFinite(ballMesh.position.y) ||
@@ -262,20 +262,7 @@ export function setupGameplay(entities, camera, onGoalScored) {
       ballVel.y = 0;
     }
 
-    // Garante que a bola está sempre visível
-    ballMesh.visible = true;
-    ballMarker.position.set(ballMesh.position.x, 0.15, ballMesh.position.z);
-
-    // Segurança caso a bola saia do campo
-    if (Math.abs(ballMesh.position.x) > FIELD_W * 0.65 || Math.abs(ballMesh.position.z) > FIELD_H * 0.7) {
-      resetBallToCenter();
-    }
-
-    if (Math.abs(ballMesh.position.z) > FIELD_H / 2) {
-      ballMesh.position.z = Math.sign(ballMesh.position.z) * (FIELD_H / 2);
-      ballVel.z *= -0.55;
-    }
-
+    // Verificação de gol antes de travar os limites
     if (Math.abs(ballMesh.position.x) > FIELD_W / 2) {
       if (Math.abs(ballMesh.position.z) < 3.8) {
         onGoalScored(ballMesh.position.x > 0 ? 'home' : 'away');
@@ -285,6 +272,19 @@ export function setupGameplay(entities, camera, onGoalScored) {
         ballVel.x *= -0.55;
       }
     }
+
+    if (Math.abs(ballMesh.position.z) > FIELD_H / 2) {
+      ballMesh.position.z = Math.sign(ballMesh.position.z) * (FIELD_H / 2);
+      ballVel.z *= -0.55;
+    }
+
+    // Trava de segurança final: a bola nunca sai dos limites nem afunda no chão
+    ballMesh.position.x = THREE.MathUtils.clamp(ballMesh.position.x, -FIELD_W / 2, FIELD_W / 2);
+    ballMesh.position.z = THREE.MathUtils.clamp(ballMesh.position.z, -FIELD_H / 2, FIELD_H / 2);
+    ballMesh.position.y = THREE.MathUtils.clamp(ballMesh.position.y, BALL_RADIUS, 8);
+    ballMesh.visible = true;
+
+    ballMarker.position.set(ballMesh.position.x, 0.15, ballMesh.position.z);
 
     // 5. Câmeras acompanhando bem a bola
     if (gameState.cameraMode === 'broadcast') {
