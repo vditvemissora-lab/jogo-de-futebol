@@ -1,5 +1,5 @@
 import { gameState } from './state.js';
-import { createWorld } from './world.js';
+import { createWorld } from './world.js?v=5';
 import { createEntities } from './entities.js';
 import { setupGameplay } from './gameplay.js';
 import { setupUI } from './ui.js';
