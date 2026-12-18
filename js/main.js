@@ -1,8 +1,15 @@
+window.addEventListener('error', (e) => {
+  alert('ERRO: ' + e.message + '\nArquivo: ' + e.filename + '\nLinha: ' + e.lineno);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  alert('ERRO PROMISE: ' + (e.reason?.message || e.reason));
+});
+
 import { gameState } from './state.js';
 import { createWorld } from './world.js?v=5';
 import { createEntities } from './entities.js';
-import { setupGameplay } from './gameplay.js';
-import { setupUI } from './ui.js';
+import { setupGameplay } from './gameplay.js?v=12';
+import { setupUI } from './ui.js?v=12';
 
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
