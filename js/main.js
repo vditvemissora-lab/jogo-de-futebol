@@ -1,8 +1,9 @@
+
 import { gameState } from './state.js';
 import { createWorld } from './world.js?v=5';
 import { createEntities } from './entities.js';
-import { setupGameplay } from './gameplay.js?v=14';
-import { setupUI } from './ui.js?v=14';
+import { setupGameplay } from './gameplay.js?v=15';
+import { setupUI } from './ui.js?v=15';
 
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
@@ -29,7 +30,7 @@ const entities = createEntities(scene);
 const ui = setupUI(world, entities);
 const gameplay = setupGameplay(entities, camera, ui.registerGoal);
 
-// Aplica as preferências salvas logo na abertura
+// Aplica preferencias guardadas
 world.buildStadium?.(gameState.stadiumLevel);
 world.setPitchPattern?.(gameState.pitchPattern);
 world.setTrackColor?.(gameState.trackColor);
