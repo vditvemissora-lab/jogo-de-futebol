@@ -1,6 +1,6 @@
 export const FIELD_W = 105;
 export const FIELD_H = 68;
-export const BALL_RADIUS = 0.55;
+export const BALL_RADIUS = 0.30;
 
 export const FORMATIONS = {
   '4-3-3': [
@@ -53,13 +53,21 @@ export const gameState = {
   lighting: saved?.lighting ?? 'night',
   formation: FORMATIONS[saved?.formation] ? saved.formation : '4-3-3',
   cameraMode: 'broadcast',
-  phase: 'menu', // 'menu' | 'playing' | 'paused'
+  phase: 'menu', // 'menu' | 'playing' | 'goal' | 'throw_in' | 'corner' | 'goal_kick'
   isPlaying: false,
   previewRotate: true,
   scoreHome: 0,
   scoreAway: 0,
   matchSeconds: 0,
   controlledIndex: 9,
+  lastTouchTeam: 'home',
+  setPiece: {
+    team: 'home',
+    x: 0,
+    z: 0,
+    timer: 0,
+    takerIndex: 9
+  },
   squad: Array.isArray(saved?.squad) && saved.squad.length === 11 ? saved.squad : DEFAULT_SQUAD
 };
 
@@ -76,6 +84,6 @@ export function saveGameState() {
       squad: gameState.squad
     }));
   } catch {
-    // Falha silenciosa se o armazenamento estiver cheio/bloqueado
+    // Falha silenciosa se o armazenamento estiver bloqueado
   }
 }
