@@ -1,13 +1,17 @@
-import { FIELD_W, FIELD_H, gameState } from './state.js';
+import { FIELD_W, FIELD_H, BALL_RADIUS, gameState } from './state.js';
 
 export function setupGameplay(entities, camera, onGoalScored) {
   const { ballMesh, ballVel, homePlayers, awayPlayers, refreshPlayerTags } = entities;
-  const BALL_RADIUS = 0.55;
   const inputVec = { x: 0, z: 0 };
   const keys = {};
-  let aiKickCooldown = 2.0; // Impede o rival de chutar no segundo zero do pontapé inicial
+  let aiKickCooldown = 2.0;
 
-  // Marcador no chão sob a bola para facilitar a leitura em movimento
+  // Vetores pré-alocados (zero garbage collection por frame)
+  const _kickDir = new THREE.Vector3();
+  const _targetCam = new THREE.Vector3();
+  const _lookAt = new THREE.Vector3();
+
+  // Marcador no chão sob a bola
   const ballMarker = new THREE.Mesh(
     new THREE.RingGeometry(0.6, 0.92, 24),
     new THREE.MeshBasicMaterial({
@@ -21,7 +25,7 @@ export function setupGameplay(entities, camera, onGoalScored) {
   ballMarker.position.y = 0.15;
   (ballMesh.parent || camera.parent)?.add(ballMarker);
 
-  // Redes simples nas balizas esquerda e direita
+  // Redes simples nas balizas
   const netMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     wireframe: true,
@@ -44,18 +48,19 @@ export function setupGameplay(entities, camera, onGoalScored) {
   });
   window.addEventListener('keyup', (e) => (keys[e.code] = false));
 
-  // Joystick Touch
+  // Joystick Touch à prova de multi-touch
   const joyBase = document.getElementById('joystick-zone');
   const joyKnob = document.getElementById('joystick-stick');
-  let joyActive = false;
+  let activeTouchId = null;
 
   const handleJoy = (touch) => {
+    if (!joyBase || !joyKnob) return;
     const rect = joyBase.getBoundingClientRect();
     let dx = touch.clientX - (rect.left + rect.width / 2);
     let dy = touch.clientY - (rect.top + rect.height / 2);
     const maxR = 36;
     const dist = Math.hypot(dx, dy);
-    if (dist > maxR) {
+    if (dist > maxR && dist > 0) {
       dx = (dx / dist) * maxR;
       dy = (dy / dist) * maxR;
     }
@@ -64,32 +69,52 @@ export function setupGameplay(entities, camera, onGoalScored) {
     inputVec.z = dy / maxR;
   };
 
+  const resetJoy = () => {
+    activeTouchId = null;
+    inputVec.x = 0;
+    inputVec.z = 0;
+    if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
+  };
+
   if (joyBase && joyKnob) {
     joyBase.addEventListener('touchstart', (e) => {
-      joyActive = true;
-      handleJoy(e.touches[0]);
-    });
+      e.preventDefault();
+      if (activeTouchId === null && e.changedTouches.length > 0) {
+        activeTouchId = e.changedTouches[0].identifier;
+        handleJoy(e.changedTouches[0]);
+      }
+    }, { passive: false });
+
     joyBase.addEventListener('touchmove', (e) => {
-      if (joyActive) handleJoy(e.touches[0]);
-    });
-    joyBase.addEventListener('touchend', () => {
-      joyActive = false;
-      inputVec.x = 0;
-      inputVec.z = 0;
-      joyKnob.style.transform = 'translate(0px, 0px)';
-    });
+      e.preventDefault();
+      if (activeTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) {
+          handleJoy(e.changedTouches[i]);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    const onTouchEnd = (e) => {
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeTouchId) {
+          resetJoy();
+          break;
+        }
+      }
+    };
+    joyBase.addEventListener('touchend', onTouchEnd);
+    joyBase.addEventListener('touchcancel', onTouchEnd);
   }
 
   function kickBall(power) {
+    if (!gameState.isPlaying) return;
     const ctrl = homePlayers[gameState.controlledIndex];
     if (!ctrl) return;
     if (ctrl.group.position.distanceTo(ballMesh.position) < 3.0) {
-      const dir = new THREE.Vector3(
-        Math.sin(ctrl.group.rotation.y),
-        0.18,
-        Math.cos(ctrl.group.rotation.y)
-      ).normalize();
-      ballVel.copy(dir.multiplyScalar(power));
+      _kickDir.set(Math.sin(ctrl.group.rotation.y), 0.18, Math.cos(ctrl.group.rotation.y)).normalize();
+      ballVel.copy(_kickDir).multiplyScalar(power);
     }
   }
 
@@ -146,20 +171,12 @@ export function setupGameplay(entities, camera, onGoalScored) {
     if (ctrl && moveMag > 0.1) {
       mx /= moveMag;
       mz /= moveMag;
-      ctrl.group.position.x = THREE.MathUtils.clamp(
-        ctrl.group.position.x + mx * 14.5 * safeDt,
-        -FIELD_W / 2,
-        FIELD_W / 2
-      );
-      ctrl.group.position.z = THREE.MathUtils.clamp(
-        ctrl.group.position.z + mz * 14.5 * safeDt,
-        -FIELD_H / 2,
-        FIELD_H / 2
-      );
+      ctrl.group.position.x = THREE.MathUtils.clamp(ctrl.group.position.x + mx * 14.5 * safeDt, -FIELD_W / 2, FIELD_W / 2);
+      ctrl.group.position.z = THREE.MathUtils.clamp(ctrl.group.position.z + mz * 14.5 * safeDt, -FIELD_H / 2, FIELD_H / 2);
       ctrl.group.rotation.y = Math.atan2(mx, mz);
       animateLegs(ctrl, 1, safeDt);
 
-      // Condução suave da bola
+      // Condução suave
       if (ctrl.group.position.distanceTo(ballMesh.position) < 1.6 && ballMesh.position.y < 1.3) {
         ballMesh.position.x = ctrl.group.position.x + mx * 1.05;
         ballMesh.position.z = ctrl.group.position.z + mz * 1.05;
@@ -173,16 +190,16 @@ export function setupGameplay(entities, camera, onGoalScored) {
     homePlayers.forEach((hp, idx) => {
       if (idx === gameState.controlledIndex) return;
       const targetX = idx === 0 ? hp.homePos.x : hp.homePos.x + ballMesh.position.x * 0.35;
-      const targetZ =
-        idx === 0
-          ? THREE.MathUtils.clamp(ballMesh.position.z * 0.35, -3.5, 3.5)
-          : hp.homePos.z + ballMesh.position.z * 0.25;
+      const targetZ = idx === 0
+        ? THREE.MathUtils.clamp(ballMesh.position.z * 0.35, -3.5, 3.5)
+        : hp.homePos.z + ballMesh.position.z * 0.25;
       const dx = targetX - hp.group.position.x;
       const dz = targetZ - hp.group.position.z;
+      const dist = Math.hypot(dx, dz);
       hp.group.position.x += dx * 1.6 * safeDt;
       hp.group.position.z += dz * 1.6 * safeDt;
-      if (Math.hypot(dx, dz) > 0.3) hp.group.rotation.y = Math.atan2(dx, dz);
-      animateLegs(hp, Math.hypot(dx, dz), safeDt);
+      if (dist > 0.3) hp.group.rotation.y = Math.atan2(dx, dz);
+      animateLegs(hp, dist, safeDt);
     });
 
     // 3. IA Adversária
@@ -198,8 +215,7 @@ export function setupGameplay(entities, camera, onGoalScored) {
     });
 
     awayPlayers.forEach((ap, idx) => {
-      let targetX;
-      let targetZ;
+      let targetX, targetZ;
       if (idx === 0) {
         targetX = ap.homePos.x;
         targetZ = THREE.MathUtils.clamp(ballMesh.position.z * 0.35, -3.5, 3.5);
@@ -212,45 +228,35 @@ export function setupGameplay(entities, camera, onGoalScored) {
       }
       const dx = targetX - ap.group.position.x;
       const dz = targetZ - ap.group.position.z;
+      const dist = Math.hypot(dx, dz);
       ap.group.position.x += dx * 1.75 * safeDt;
       ap.group.position.z += dz * 1.75 * safeDt;
-      if (Math.hypot(dx, dz) > 0.3) ap.group.rotation.y = Math.atan2(dx, dz);
-      animateLegs(ap, Math.hypot(dx, dz), safeDt);
+      if (dist > 0.3) ap.group.rotation.y = Math.atan2(dx, dz);
+      animateLegs(ap, dist, safeDt);
 
-      // Só chuta se o cooldown estiver zerado
       if (idx !== 0 && aiKickCooldown <= 0 && ap.group.position.distanceTo(ballMesh.position) < 1.35) {
         ballVel.set(-8, 1.0, (Math.random() - 0.5) * 4);
         aiKickCooldown = 1.2;
       }
     });
 
-    // 4. Física da Bola
-    if (
-      !Number.isFinite(ballMesh.position.x) ||
-      !Number.isFinite(ballMesh.position.y) ||
-      !Number.isFinite(ballMesh.position.z) ||
-      !Number.isFinite(ballVel.x) ||
-      !Number.isFinite(ballVel.y) ||
-      !Number.isFinite(ballVel.z)
-    ) {
+    // 4. Física da Bola blindada contra NaN/Infinity
+    if (!Number.isFinite(ballMesh.position.x) || !Number.isFinite(ballMesh.position.y) || !Number.isFinite(ballMesh.position.z) ||
+        !Number.isFinite(ballVel.x) || !Number.isFinite(ballVel.y) || !Number.isFinite(ballVel.z)) {
       resetBallToCenter();
     }
 
     const maxSpeed = 38;
-    if (ballVel.length() > maxSpeed) {
-      ballVel.setLength(maxSpeed);
-    }
+    if (ballVel.length() > maxSpeed) ballVel.setLength(maxSpeed);
 
     ballMesh.position.addScaledVector(ballVel, safeDt);
     ballMesh.rotation.x += ballVel.z * safeDt * 1.8;
     ballMesh.rotation.z -= ballVel.x * safeDt * 1.8;
 
-    // Atrito no gramado
     const friction = Math.pow(0.28, safeDt);
     ballVel.x *= friction;
     ballVel.z *= friction;
 
-    // Gravidade e quique no chão
     if (ballMesh.position.y > BALL_RADIUS || ballVel.y > 0) {
       ballVel.y -= 28 * safeDt;
       if (ballMesh.position.y <= BALL_RADIUS && ballVel.y < 0) {
@@ -262,7 +268,6 @@ export function setupGameplay(entities, camera, onGoalScored) {
       ballVel.y = 0;
     }
 
-    // Verificação de gol antes de travar os limites
     if (Math.abs(ballMesh.position.x) > FIELD_W / 2) {
       if (Math.abs(ballMesh.position.z) < 3.8) {
         onGoalScored(ballMesh.position.x > 0 ? 'home' : 'away');
@@ -278,7 +283,6 @@ export function setupGameplay(entities, camera, onGoalScored) {
       ballVel.z *= -0.55;
     }
 
-    // Trava de segurança final: a bola nunca sai dos limites nem afunda no chão
     ballMesh.position.x = THREE.MathUtils.clamp(ballMesh.position.x, -FIELD_W / 2, FIELD_W / 2);
     ballMesh.position.z = THREE.MathUtils.clamp(ballMesh.position.z, -FIELD_H / 2, FIELD_H / 2);
     ballMesh.position.y = THREE.MathUtils.clamp(ballMesh.position.y, BALL_RADIUS, 8);
@@ -286,26 +290,24 @@ export function setupGameplay(entities, camera, onGoalScored) {
 
     ballMarker.position.set(ballMesh.position.x, 0.15, ballMesh.position.z);
 
-    // 5. Câmeras acompanhando bem a bola
+    // 5. Câmeras (zero alocação de Vector3)
     if (gameState.cameraMode === 'broadcast') {
-      const targetCam = new THREE.Vector3(
-        ballMesh.position.x * 0.85,
-        28,
-        42 + Math.abs(ballMesh.position.z) * 0.2
-      );
-      camera.position.lerp(targetCam, 0.1);
-      camera.lookAt(ballMesh.position.x * 0.9, 0.6, ballMesh.position.z * 0.65);
+      _targetCam.set(ballMesh.position.x * 0.85, 28, 42 + Math.abs(ballMesh.position.z) * 0.2);
+      camera.position.lerp(_targetCam, 0.1);
+      _lookAt.set(ballMesh.position.x * 0.9, 0.6, ballMesh.position.z * 0.65);
+      camera.lookAt(_lookAt);
     } else if (gameState.cameraMode === 'pro' && ctrl) {
-      camera.position.lerp(
-        new THREE.Vector3(ctrl.group.position.x - 15, 9.5, ctrl.group.position.z),
-        0.12
-      );
-      camera.lookAt(ballMesh.position.x + 6, 1.2, ballMesh.position.z);
+      _targetCam.set(ctrl.group.position.x - 15, 9.5, ctrl.group.position.z);
+      camera.position.lerp(_targetCam, 0.12);
+      _lookAt.set(ballMesh.position.x + 6, 1.2, ballMesh.position.z);
+      camera.lookAt(_lookAt);
     } else {
-      camera.position.lerp(new THREE.Vector3(ballMesh.position.x * 0.72, 54, 12), 0.1);
-      camera.lookAt(ballMesh.position.x * 0.72, 0, ballMesh.position.z * 0.5);
+      _targetCam.set(ballMesh.position.x * 0.72, 54, 12);
+      camera.position.lerp(_targetCam, 0.1);
+      _lookAt.set(ballMesh.position.x * 0.72, 0, ballMesh.position.z * 0.5);
+      camera.lookAt(_lookAt);
     }
   }
 
-  return { update };
+  return { update, resetBallToCenter };
 }
