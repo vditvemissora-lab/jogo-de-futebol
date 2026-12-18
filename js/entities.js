@@ -107,10 +107,10 @@ function createPlayerMesh(scene, playerData, colorHex, isHome, startCoords) {
 
 export function createEntities(scene) {
   const ballMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(0.32, 24, 24),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28 })
+    new THREE.SphereGeometry(0.55, 24, 24),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, emissive: 0x222222 })
   );
-  ballMesh.position.set(0, 0.32, 0);
+  ballMesh.position.set(0, 0.55, 0);
   ballMesh.castShadow = true;
   scene.add(ballMesh);
 
