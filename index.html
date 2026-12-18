@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -13,10 +12,7 @@
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
 
-    #canvas-container {
-      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
-    }
-
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
     .hidden { display: none !important; }
 
     /* ===== MENU PRINCIPAL ===== */
@@ -26,110 +22,57 @@
       padding: 14px; pointer-events: none;
     }
     #main-ui > * { pointer-events: auto; }
-
-    .top-bar {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      flex-wrap: wrap;
-    }
+    .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
     .brand { display: flex; flex-direction: column; }
-    .brand-badge {
-      font-size: 10px; font-weight: 800; letter-spacing: 1px;
-      background: #0284c7; color: #fff; padding: 2px 6px; border-radius: 4px; width: fit-content;
-    }
-    .brand-title { font-size: 20px; font-weight: 900; letter-spacing: 0.5px; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+    .brand-badge { font-size: 10px; font-weight: 800; letter-spacing: 1px; background: #0284c7; color: #fff; padding: 2px 6px; border-radius: 4px; width: fit-content; }
+    .brand-title { font-size: 20px; font-weight: 900; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
     .top-actions { display: flex; align-items: center; gap: 8px; }
-
-    .nav-tabs {
-      display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
-    }
-    .tab-btn {
-      padding: 8px 12px; border: 1px solid rgba(255,255,255,0.18); border-radius: 8px;
-      background: rgba(15,23,42,0.75); color: #e2e8f0; font-size: 12px; font-weight: 700;
-      cursor: pointer; backdrop-filter: blur(6px);
-    }
+    .nav-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .tab-btn { padding: 8px 12px; border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; background: rgba(15,23,42,0.75); color: #e2e8f0; font-size: 12px; font-weight: 700; cursor: pointer; }
     .tab-btn.active { background: #2563eb; border-color: #60a5fa; color: #fff; }
-
-    .menu-footer {
-      display: flex; flex-direction: column; align-items: center; gap: 10px;
-      margin-bottom: 12px;
-    }
-    .stadium-info {
-      text-align: center; text-shadow: 0 2px 10px rgba(0,0,0,0.9);
-    }
-    .stadium-name { font-size: 22px; font-weight: 900; letter-spacing: 0.5px; }
+    .menu-footer { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .stadium-info { text-align: center; text-shadow: 0 2px 10px rgba(0,0,0,0.9); }
+    .stadium-name { font-size: 22px; font-weight: 900; }
     .stadium-sub { font-size: 12px; color: #cbd5e1; }
-
     .menu-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
-    .btn-primary {
-      padding: 12px 26px; border: none; border-radius: 10px;
-      background: linear-gradient(135deg, #22c55e, #15803d);
-      color: #fff; font-size: 14px; font-weight: 900; letter-spacing: 0.5px;
-      cursor: pointer; box-shadow: 0 6px 20px rgba(22,163,74,0.45);
-    }
-    .btn-secondary {
-      padding: 12px 18px; border: 1px solid rgba(255,255,255,0.25); border-radius: 10px;
-      background: rgba(15,23,42,0.8); color: #f8fafc; font-size: 13px; font-weight: 700;
-      cursor: pointer;
-    }
-    .pill {
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
-      background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.2);
-    }
+    .btn-primary { padding: 12px 26px; border: none; border-radius: 10px; background: linear-gradient(135deg, #22c55e, #15803d); color: #fff; font-size: 14px; font-weight: 900; cursor: pointer; }
+    .btn-secondary { padding: 12px 18px; border: 1px solid rgba(255,255,255,0.25); border-radius: 10px; background: rgba(15,23,42,0.8); color: #f8fafc; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .pill { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.2); }
 
     /* ===== HUD DA PARTIDA ===== */
-    #match-hud {
-      position: fixed; inset: 0; z-index: 30; pointer-events: none;
-    }
+    #match-hud { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
     #match-hud .interactive { pointer-events: auto; }
 
     .scoreboard {
       position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-      display: flex; align-items: center; gap: 12px;
-      padding: 6px 16px; border-radius: 10px;
-      background: rgba(6,11,20,0.85); border: 1px solid rgba(255,255,255,0.2);
-      font-weight: 900; font-size: 14px; backdrop-filter: blur(6px);
+      display: flex; align-items: center; gap: 12px; padding: 6px 16px; border-radius: 10px;
+      background: rgba(6,11,20,0.85); border: 1px solid rgba(255,255,255,0.2); font-weight: 900; font-size: 14px;
     }
     .score-num { font-size: 18px; color: #facc15; }
 
     #minimap-canvas {
-      position: fixed; top: 12px; right: 12px;
-      width: 120px; height: 78px; border-radius: 6px;
+      position: fixed; top: 12px; right: 12px; width: 120px; height: 78px; border-radius: 6px;
       background: rgba(6,11,20,0.65); border: 1px solid rgba(255,255,255,0.25);
     }
 
     #power-bar-container {
       display: none; position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%);
-      width: 180px; height: 14px; background: rgba(0,0,0,0.7);
-      border: 2px solid #fff; border-radius: 8px; overflow: hidden;
+      width: 180px; height: 14px; background: rgba(0,0,0,0.7); border: 2px solid #fff; border-radius: 8px; overflow: hidden;
     }
     #power-bar-fill { width: 0%; height: 100%; background: #22c55e; }
 
-    .left-controls {
-      position: fixed; bottom: 16px; left: 16px;
-      display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-    }
-    .stamina-wrap {
-      width: 110px; height: 10px; background: rgba(0,0,0,0.65);
-      border: 1px solid rgba(255,255,255,0.6); border-radius: 6px; overflow: hidden;
-    }
+    .left-controls { position: fixed; bottom: 16px; left: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+    .stamina-wrap { width: 110px; height: 10px; background: rgba(0,0,0,0.65); border: 1px solid rgba(255,255,255,0.6); border-radius: 6px; overflow: hidden; }
     #stamina-bar-fill { width: 100%; height: 100%; background: #38bdf8; }
+    #joystick-zone { width: 96px; height: 96px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; touch-action: none; }
+    #joystick-stick { width: 42px; height: 42px; border-radius: 50%; background: rgba(255,255,255,0.82); pointer-events: none; }
 
-    #joystick-zone {
-      width: 96px; height: 96px; border-radius: 50%;
-      background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.4);
-      display: flex; align-items: center; justify-content: center; touch-action: none;
-    }
-    #joystick-stick {
-      width: 42px; height: 42px; border-radius: 50%;
-      background: rgba(255,255,255,0.82); pointer-events: none;
-    }
-
-    /* 3 BOTÕES EM FORMATO DE L INVERTIDO (DLS) */
+    /* SOMENTE 3 BOTÕES EM FORMATO DE L INVERTIDO (DLS) */
     .right-controls {
       position: fixed; bottom: 18px; right: 18px;
       display: grid;
-      grid-template-columns: 78px 84px;
-      grid-template-rows: 66px 84px;
+      grid-template-columns: 78px 86px;
+      grid-template-rows: 68px 86px;
       grid-template-areas:
         ".     top"
         "left  right";
@@ -138,36 +81,26 @@
       justify-items: center;
     }
     .action-btn {
-      border-radius: 50%; border: 2px solid rgba(255,255,255,0.38);
+      border-radius: 50%; border: 2px solid rgba(255,255,255,0.4);
       color: #fff; font-size: 11px; font-weight: 900; letter-spacing: 0.4px;
       touch-action: none; cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       box-shadow: 0 6px 16px rgba(0,0,0,0.45);
-      transition: transform 0.08s ease;
     }
     .action-btn:active { transform: scale(0.92); }
-    #btn-pass   { grid-area: left;  width: 74px; height: 74px; background: rgba(22,163,74,0.92); }
-    #btn-shoot  { grid-area: right; width: 84px; height: 84px; background: rgba(220,38,38,0.92); }
-    #btn-switch { grid-area: top;   width: 66px; height: 66px; background: rgba(2,132,199,0.92); }
-
-    #btn-sprint {
-      position: fixed; bottom: 20px; right: 200px;
-      width: 54px; height: 54px; border-radius: 50%;
-      background: rgba(51,65,85,0.86); border: 2px solid rgba(255,255,255,0.28);
-      color: #fff; font-size: 9px; font-weight: 800; touch-action: none; cursor: pointer;
-    }
+    #btn-pass   { grid-area: left;  width: 76px; height: 76px; background: rgba(22,163,74,0.92); }
+    #btn-shoot  { grid-area: right; width: 86px; height: 86px; background: rgba(220,38,38,0.92); }
+    #btn-switch { grid-area: top;   width: 68px; height: 68px; background: rgba(2,132,199,0.92); }
 
     #btn-exit-match {
-      position: fixed; top: 12px; left: 12px;
-      padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(15,23,42,0.82); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer;
+      position: fixed; top: 12px; left: 12px; padding: 8px 12px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.25); background: rgba(15,23,42,0.82); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer;
     }
   </style>
 </head>
 <body>
   <div id="canvas-container"></div>
 
-  <!-- ===== MENU INICIAL ===== -->
   <div id="main-ui">
     <div>
       <div class="top-bar">
@@ -180,7 +113,6 @@
           <button class="btn-secondary" id="btn-fullscreen" style="padding:6px 12px; font-size:12px;">Tela Cheia</button>
         </div>
       </div>
-
       <div class="nav-tabs">
         <button class="tab-btn active" data-tab="inicio">Início</button>
         <button class="tab-btn" data-tab="estadio">Estádio & Campo</button>
@@ -188,23 +120,20 @@
         <button class="tab-btn" data-tab="tatica">Tática & Clima</button>
       </div>
     </div>
-
     <div class="menu-footer">
       <div class="stadium-info">
         <div class="stadium-name">ARENA METROPOLITANA</div>
         <div class="stadium-sub">Estádio Nível 3 • Capacidade: 54.000 torcedores</div>
       </div>
       <div class="menu-btns">
-        <button class="btn-primary" id="btn-play">⚽ INICIAR PARTIDA</button>
+        <button class="btn-primary" id="btn-play">⚽ JOGAR PARTIDA</button>
         <button class="btn-secondary" id="btn-toggle-cam">Pausar/Girar Câmera</button>
       </div>
     </div>
   </div>
 
-  <!-- ===== HUD DE CONTROLES DA PARTIDA ===== -->
   <div id="match-hud">
     <button id="btn-exit-match" class="interactive">← Menu</button>
-
     <div class="scoreboard">
       <span>AZU</span>
       <span class="score-num" id="score-home">0</span>
@@ -212,24 +141,12 @@
       <span class="score-num" id="score-away">0</span>
       <span>VER</span>
     </div>
-
     <canvas id="minimap-canvas" width="120" height="78"></canvas>
-
-    <div id="power-bar-container">
-      <div id="power-bar-fill"></div>
-    </div>
-
+    <div id="power-bar-container"><div id="power-bar-fill"></div></div>
     <div class="left-controls interactive">
-      <div class="stamina-wrap">
-        <div id="stamina-bar-fill"></div>
-      </div>
-      <div id="joystick-zone">
-        <div id="joystick-stick"></div>
-      </div>
+      <div class="stamina-wrap"><div id="stamina-bar-fill"></div></div>
+      <div id="joystick-zone"><div id="joystick-stick"></div></div>
     </div>
-
-    <button id="btn-sprint" class="interactive">CORRER</button>
-
     <div class="right-controls interactive">
       <button id="btn-switch" class="action-btn">ALTO</button>
       <button id="btn-pass" class="action-btn">PASSE</button>
@@ -238,6 +155,6 @@
   </div>
 
   <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-  <script type="module" src="./js/main.js?v=9"></script>
+  <script type="module" src="./js/main.js?v=11"></script>
 </body>
 </html>
