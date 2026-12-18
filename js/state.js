@@ -1,5 +1,6 @@
 export const FIELD_W = 105;
 export const FIELD_H = 68;
+export const BALL_RADIUS = 0.55;
 
 export const FORMATIONS = {
   '4-3-3': [
@@ -30,36 +31,51 @@ const DEFAULT_SQUAD = [
   { num: 11, name: 'E. Ribeiro', pos: 'PE' }
 ];
 
-const saved = JSON.parse(localStorage.getItem('proleague_save') || 'null');
+function loadSavedState() {
+  try {
+    const raw = localStorage.getItem('proleague_save');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+const saved = loadSavedState();
 
 export const gameState = {
-  coins: saved?.coins ?? 25000,
-  stadiumLevel: saved?.stadiumLevel ?? 1,
+  coins: Number.isFinite(saved?.coins) ? saved.coins : 25000,
+  stadiumLevel: Number.isFinite(saved?.stadiumLevel) ? saved.stadiumLevel : 1,
   pitchPattern: saved?.pitchPattern ?? 'stripes',
   trackColor: saved?.trackColor ?? '#1e3a5f',
   teamColor: saved?.teamColor ?? '#0055ff',
   lighting: saved?.lighting ?? 'night',
-  formation: saved?.formation ?? '4-3-3',
+  formation: FORMATIONS[saved?.formation] ? saved.formation : '4-3-3',
   cameraMode: 'broadcast',
+  phase: 'menu', // 'menu' | 'playing' | 'paused'
   isPlaying: false,
   previewRotate: true,
   scoreHome: 0,
   scoreAway: 0,
   matchSeconds: 0,
   controlledIndex: 9,
-  squad: saved?.squad ?? DEFAULT_SQUAD
+  squad: Array.isArray(saved?.squad) && saved.squad.length === 11 ? saved.squad : DEFAULT_SQUAD
 };
 
 export function saveGameState() {
-  localStorage.setItem('proleague_save', JSON.stringify({
-    coins: gameState.coins,
-    stadiumLevel: gameState.stadiumLevel,
-    pitchPattern: gameState.pitchPattern,
-    trackColor: gameState.trackColor,
-    teamColor: gameState.teamColor,
-    lighting: gameState.lighting,
-    formation: gameState.formation,
-    squad: gameState.squad
-  }));
+  try {
+    localStorage.setItem('proleague_save', JSON.stringify({
+      coins: gameState.coins,
+      stadiumLevel: gameState.stadiumLevel,
+      pitchPattern: gameState.pitchPattern,
+      trackColor: gameState.trackColor,
+      teamColor: gameState.teamColor,
+      lighting: gameState.lighting,
+      formation: gameState.formation,
+      squad: gameState.squad
+    }));
+  } catch {
+    // Falha silenciosa se o armazenamento estiver cheio/bloqueado
+  }
 }
-
