@@ -1,26 +1,12 @@
 import { gameState, saveGameState, BALL_RADIUS } from './state.js';
 
 export function setupUI(world, entities) {
-  // PWA Service Worker & Instalação
+  // Desregistra Service Workers viejos para evitar caché trabado en el celular
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.getRegistrations().then((regs) => {
+      regs.forEach((r) => r.unregister());
+    }).catch(() => {});
   }
-
-  let deferredPrompt;
-  const btnInstall = document.getElementById('btn-install');
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
-    btnInstall?.classList.remove('hidden');
-  });
-
-  btnInstall?.addEventListener('click', async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    await deferredPrompt.userChoice;
-    deferredPrompt = null;
-    btnInstall.classList.add('hidden');
-  });
 
   function enterFullScreen() {
     const el = document.documentElement;
@@ -34,7 +20,7 @@ export function setupUI(world, entities) {
   document.getElementById('btn-fullscreen')?.addEventListener('click', enterFullScreen);
   document.getElementById('btn-hud-fullscreen')?.addEventListener('click', enterFullScreen);
 
-  // Navegação por Abas
+  // Navegación por pestañas
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
@@ -44,21 +30,21 @@ export function setupUI(world, entities) {
     });
   });
 
-  // Sincroniza valores salvos na UI
+  // Sincroniza valores guardados en la UI
   const syncStadiumLabels = () => {
-    const coinsEl = document.getElementById('user-coins');
+    const coinsEl = document.getElementById('user-coins') || document.getElementById('coins-display');
     const levelEl = document.getElementById('stadium-level-text');
     const summaryLvl = document.getElementById('summary-stadium-lvl');
     const summaryCap = document.getElementById('summary-capacity');
 
-    if (coinsEl) coinsEl.textContent = gameState.coins.toLocaleString('pt-BR');
+    if (coinsEl) coinsEl.textContent = `🪙 ${gameState.coins.toLocaleString('pt-BR')}`;
     if (levelEl) levelEl.textContent = `${gameState.stadiumLevel} / 3`;
     if (summaryLvl) summaryLvl.textContent = gameState.stadiumLevel;
     if (summaryCap) summaryCap.textContent = (gameState.stadiumLevel * 18000).toLocaleString('pt-BR');
   };
   syncStadiumLabels();
 
-  // Evolução do Estádio
+  // Evolución del estadio
   document.getElementById('btn-upgrade-stadium')?.addEventListener('click', () => {
     if (gameState.stadiumLevel >= 3 || gameState.coins < 5000) return;
     gameState.coins -= 5000;
@@ -68,7 +54,7 @@ export function setupUI(world, entities) {
     saveGameState();
   });
 
-  // Gramado e Cores
+  // Césped y colores
   document.getElementById('select-pitch-pattern')?.addEventListener('change', (e) => {
     gameState.pitchPattern = e.target.value;
     world.setPitchPattern?.(e.target.value);
@@ -88,7 +74,7 @@ export function setupUI(world, entities) {
     saveGameState();
   });
 
-  // Editor de Elenco
+  // Editor de elenco
   const squadListEl = document.getElementById('squad-list');
   if (squadListEl) {
     squadListEl.innerHTML = '';
@@ -105,7 +91,7 @@ export function setupUI(world, entities) {
     });
   }
 
-  // Tática, Iluminação e Câmera
+  // Táctica, iluminación y cámara
   document.getElementById('select-lighting')?.addEventListener('change', (e) => {
     gameState.lighting = e.target.value;
     world.applyLighting?.(e.target.value);
@@ -127,12 +113,15 @@ export function setupUI(world, entities) {
     gameState.cameraMode = modes[(modes.indexOf(gameState.cameraMode) + 1) % modes.length];
   });
 
-  document.getElementById('btn-toggle-cam-preview')?.addEventListener('click', () => {
+  // Pausar / Girar cámara en el menú
+  const toggleCam = () => {
     gameState.previewRotate = !gameState.previewRotate;
-  });
+  };
+  document.getElementById('btn-toggle-cam-preview')?.addEventListener('click', toggleCam);
+  document.getElementById('btn-toggle-cam')?.addEventListener('click', toggleCam);
 
-  // Iniciar / Sair da Partida
-  document.getElementById('btn-play-match')?.addEventListener('click', () => {
+  // Iniciar partido
+  const startMatch = () => {
     enterFullScreen();
     gameState.isPlaying = true;
     gameState.phase = 'playing';
@@ -151,8 +140,11 @@ export function setupUI(world, entities) {
 
     document.getElementById('main-ui')?.classList.add('hidden');
     document.getElementById('match-hud')?.classList.remove('hidden');
-  });
+  };
+  document.getElementById('btn-play-match')?.addEventListener('click', startMatch);
+  document.getElementById('btn-play')?.addEventListener('click', startMatch);
 
+  // Salir del partido
   document.getElementById('btn-exit-match')?.addEventListener('click', () => {
     gameState.isPlaying = false;
     gameState.phase = 'menu';
@@ -161,6 +153,8 @@ export function setupUI(world, entities) {
   });
 
   return {
+    startMatch,
+    toggleCam,
     updateScoreAndClock: (dt) => {
       gameState.matchSeconds += dt * 45;
       const mins = Math.min(90, Math.floor(gameState.matchSeconds / 60));
