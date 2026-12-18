@@ -3,156 +3,309 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#060b14" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/53/53283.png" />
-  <title>Pro League 3D - Simulador de Futebol</title>
-  <link rel="stylesheet" href="./style.css" />
+  <title>ProLeague 3D Soccer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #060b14; color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    #canvas-container {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ===== MENU PRINCIPAL ===== */
+    #main-ui {
+      position: fixed; inset: 0; z-index: 20;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 14px; pointer-events: none;
+    }
+    #main-ui > * { pointer-events: auto; }
+
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; flex-direction: column; }
+    .brand-badge {
+      font-size: 10px; font-weight: 800; letter-spacing: 1px;
+      background: #0284c7; color: #fff; padding: 2px 6px; border-radius: 4px; width: fit-content;
+    }
+    .brand-title { font-size: 20px; font-weight: 900; letter-spacing: 0.5px; text-shadow: 0 2px 8px rgba(0,0,0,0.8); }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+    .coin-pill {
+      background: rgba(15,23,42,0.85); border: 1px solid #facc15;
+      padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 13px; color: #fde047;
+    }
+    .icon-btn {
+      background: rgba(15,23,42,0.85); border: 1px solid rgba(255,255,255,0.2);
+      color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    .tabs { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: rgba(15,23,42,0.78); border: 1px solid rgba(255,255,255,0.18);
+      color: #cbd5e1; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+    .panel-area {
+      margin-top: auto;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 14px; padding: 14px;
+      max-height: 55vh; overflow-y: auto;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .home-center { text-align: center; padding: 6px 0; }
+    .stadium-name { font-size: 22px; font-weight: 900; letter-spacing: 0.6px; }
+    .stadium-sub { font-size: 12px; color: #cbd5e1; margin: 4px 0 12px; }
+
+    .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      border: none; color: #fff; font-weight: 900; font-size: 14px;
+      padding: 12px 24px; border-radius: 10px; cursor: pointer;
+      box-shadow: 0 4px 14px rgba(34,197,94,0.4);
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25);
+      color: #fff; font-weight: 700; font-size: 13px; padding: 10px 16px; border-radius: 10px; cursor: pointer;
+    }
+
+    .grid-form {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #cbd5e1; }
+    .field select, .field input[type="text"], .field input[type="color"] {
+      background: rgba(15,23,42,0.9); border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; padding: 7px 10px; border-radius: 8px; font-size: 13px;
+    }
+
+    .squad-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;
+    }
+    .player-edit-item {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(15,23,42,0.65); padding: 6px 8px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .player-edit-item span { font-size: 11px; font-weight: 800; color: #38bdf8; min-width: 24px; }
+    .player-edit-item input {
+      width: 100%; background: transparent; border: none; color: #fff; font-size: 12px; outline: none;
+    }
+
+    /* ===== HUD DA PARTIDA ===== */
+    #match-hud {
+      position: fixed; inset: 0; z-index: 30; pointer-events: none;
+    }
+    #match-hud button, #joystick-zone { pointer-events: auto; }
+
+    .scoreboard {
+      position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(15,23,42,0.86); border: 1px solid rgba(255,255,255,0.2);
+      padding: 6px 16px; border-radius: 999px; font-weight: 900; font-size: 15px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .score-clock { color: #38bdf8; font-size: 13px; margin-left: 4px; }
+
+    .hud-top-right {
+      position: fixed; top: 12px; right: 12px; display: flex; gap: 6px;
+    }
+
+    /* Joystick Touch */
+    #joystick-zone {
+      position: fixed; bottom: 34px; left: 26px;
+      width: 104px; height: 104px; border-radius: 50%;
+      background: rgba(15,23,42,0.45); border: 2px solid rgba(255,255,255,0.3);
+      display: flex; align-items: center; justify-content: center;
+      touch-action: none; z-index: 35;
+    }
+    #joystick-stick {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #38bdf8, #0284c7);
+      border: 2px solid rgba(255,255,255,0.8);
+      pointer-events: none;
+    }
+
+    /* Botões de Ação Touch */
+    .action-buttons {
+      position: fixed; bottom: 26px; right: 20px;
+      display: grid; grid-template-columns: repeat(2, 62px); gap: 10px;
+      z-index: 35;
+    }
+    .act-btn {
+      width: 62px; height: 62px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.65);
+      color: #fff; font-weight: 900; font-size: 10px; letter-spacing: 0.4px;
+      cursor: pointer; touch-action: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+    }
+    #btn-pass { background: rgba(2, 132, 199, 0.82); }
+    #btn-shoot { background: rgba(220, 38, 38, 0.85); }
+    #btn-switch { background: rgba(71, 85, 105, 0.85); }
+    #btn-sprint { background: rgba(34, 197, 94, 0.82); border-color: #86efac; }
+  </style>
 </head>
 <body>
   <div id="canvas-container"></div>
 
-  <!-- TELA INICIAL E MENUS ESTILO DLS / FIFA -->
-  <div id="main-ui" class="overlay-screen">
-    <header class="top-bar">
-      <div class="brand">
-        <span class="badge">3D ENGINE PRO</span>
-        <h1>PRO LEAGUE <span class="accent">SOCCER</span></h1>
+  <!-- MENU PRINCIPAL -->
+  <div id="main-ui">
+    <div>
+      <div class="top-bar">
+        <div class="brand">
+          <span class="brand-badge">ENGINE PRO</span>
+          <span class="brand-title">PRO LEAGUE SOCCER</span>
+        </div>
+        <div class="top-actions">
+          <div class="coin-pill">🪙 <span id="user-coins">25.000</span></div>
+          <button id="btn-install" class="icon-btn hidden" type="button">Instalar</button>
+          <button id="btn-fullscreen" class="icon-btn" type="button">⛶ Tela Cheia</button>
+        </div>
       </div>
-      <div class="top-actions">
-        <div class="coins-box">💰 <span id="user-coins">25.000</span></div>
-        <button id="btn-fullscreen" class="icon-btn">⛶ Tela Cheia</button>
-        <button id="btn-install" class="icon-btn install-btn hidden">📲 Instalar App</button>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-home" type="button">🏠 Início</button>
+        <button class="tab-btn" data-tab="tab-stadium" type="button">🏟 Estádio & Campo</button>
+        <button class="tab-btn" data-tab="tab-squad" type="button">👕 Elenco & Nomes</button>
+        <button class="tab-btn" data-tab="tab-tactics" type="button">⚙ Tática & Clima</button>
       </div>
-    </header>
+    </div>
 
-    <nav class="menu-tabs">
-      <button class="tab-btn active" data-tab="tab-home">🏟️ Início</button>
-      <button class="tab-btn" data-tab="tab-stadium">🏗️ Estádio & Campo</button>
-      <button class="tab-btn" data-tab="tab-squad">👕 Elenco & Nomes</button>
-      <button class="tab-btn" data-tab="tab-tactics">📋 Tática & Clima</button>
-    </nav>
-
-    <main class="tab-content-area">
-      <!-- INÍCIO -->
-      <section id="tab-home" class="tab-panel active">
-        <div class="hero-card">
-          <h2>ARENA METROPOLITANA</h2>
-          <p>Estádio Nível <strong id="summary-stadium-lvl">1</strong> • Capacidade: <strong id="summary-capacity">18.000</strong> torcedores</p>
-          <div class="hero-buttons">
-            <button id="btn-play-match" class="primary-cta">⚽ JOGAR PARTIDA</button>
-            <button id="btn-toggle-cam-preview" class="secondary-cta">🎥 Pausar/Girar Câmera</button>
+    <div class="panel-area">
+      <!-- Aba Início -->
+      <div id="tab-home" class="tab-panel active">
+        <div class="home-center">
+          <div class="stadium-name">ARENA METROPOLITANA</div>
+          <div class="stadium-sub">
+            Estádio Nível <span id="summary-stadium-lvl">1</span> • Capacidade: <span id="summary-capacity">18.000</span> torcedores
+          </div>
+          <div class="btn-row">
+            <button id="btn-play-match" class="btn-primary" type="button">⚽ JOGAR PARTIDA</button>
+            <button id="btn-toggle-cam-preview" class="btn-secondary" type="button">🎥 Pausar/Girar Câmera</button>
           </div>
         </div>
-      </section>
+      </div>
 
-      <!-- ESTÁDIO & CAMPO -->
-      <section id="tab-stadium" class="tab-panel">
-        <div class="grid-cards">
-          <div class="card">
-            <h3>🏗️ Expansão de Arquibancadas</h3>
-            <p>Adiciona anéis superiores, cobertura metálica e aumenta a capacidade.</p>
-            <div class="level-bar">Nível Atual: <strong id="stadium-level-text">1 / 3</strong></div>
-            <button id="btn-upgrade-stadium" class="action-btn">Evoluir Estádio (💰 5.000)</button>
+      <!-- Aba Estádio & Campo -->
+      <div id="tab-stadium" class="tab-panel">
+        <div class="grid-form">
+          <div class="field">
+            <label>Nível do Estádio: <strong id="stadium-level-text">1 / 3</strong></label>
+            <button id="btn-upgrade-stadium" class="btn-secondary" type="button">⬆ Evoluir Estádio (5.000 🪙)</button>
           </div>
-
-          <div class="card">
-            <h3>🌱 Corte do Gramado</h3>
-            <p>Altera a textura e o padrão de corte do campo:</p>
-            <select id="select-pitch-pattern" class="custom-select">
-              <option value="stripes">Faixas Verticais Clássicas</option>
-              <option value="checkered">Quadriculado Europeu</option>
-              <option value="circles">Círculos Concêntricos</option>
+          <div class="field">
+            <label for="select-pitch-pattern">Padrão do Gramado</label>
+            <select id="select-pitch-pattern">
+              <option value="stripes">Listrado</option>
+              <option value="checkered">Quadriculado</option>
+              <option value="solid">Liso</option>
             </select>
           </div>
-
-          <div class="card">
-            <h3>🎨 Cores do Clube & Pista</h3>
-            <p>Personalize as arquibancadas, uniformes e entorno:</p>
-            <div class="color-row">
-              <label>Pista: <input type="color" id="color-track" value="#1e3a5f" /></label>
-              <label>Clube: <input type="color" id="color-team" value="#0055ff" /></label>
-            </div>
+          <div class="field">
+            <label for="color-track">Cor da Pista</label>
+            <input id="color-track" type="color" value="#1e3a5f" />
+          </div>
+          <div class="field">
+            <label for="color-team">Cor da Camisa do Time</label>
+            <input id="color-team" type="color" value="#0055ff" />
           </div>
         </div>
-      </section>
+      </div>
 
-      <!-- ELENCO FICTÍCIO EDITÁVEL -->
-      <section id="tab-squad" class="tab-panel">
-        <div class="card">
-          <h3>👕 Elenco Titular (Edite os nomes ao vivo)</h3>
-          <p>Os nomes aparecem na plaquinha/radar acima de cada jogador em campo.</p>
-          <div id="squad-list" class="squad-grid"></div>
-        </div>
-      </section>
+      <!-- Aba Elenco & Nomes -->
+      <div id="tab-squad" class="tab-panel">
+        <div id="squad-list" class="squad-grid"></div>
+      </div>
 
-      <!-- TÁTICA & CLIMA -->
-      <section id="tab-tactics" class="tab-panel">
-        <div class="grid-cards">
-          <div class="card">
-            <h3>💡 Iluminação e Horário</h3>
-            <select id="select-lighting" class="custom-select">
-              <option value="night">Noite (Refletores LED)</option>
-              <option value="sunset">Fim de Tarde (Pôr do Sol)</option>
-              <option value="day">Dia Ensolarado</option>
+      <!-- Aba Tática & Clima -->
+      <div id="tab-tactics" class="tab-panel">
+        <div class="grid-form">
+          <div class="field">
+            <label for="select-formation">Formação</label>
+            <select id="select-formation">
+              <option value="4-3-3">4-3-3</option>
+              <option value="4-4-2">4-4-2</option>
+              <option value="3-5-2">3-5-2</option>
             </select>
           </div>
-
-          <div class="card">
-            <h3>📐 Formação Tática</h3>
-            <select id="select-formation" class="custom-select">
-              <option value="4-3-3">4-3-3 Ofensivo</option>
-              <option value="4-4-2">4-4-2 Clássico</option>
-              <option value="3-5-2">3-5-2 Posse de Bola</option>
+          <div class="field">
+            <label for="select-lighting">Iluminação</label>
+            <select id="select-lighting">
+              <option value="night">Noite (Refletores)</option>
+              <option value="day">Dia</option>
+              <option value="sunset">Fim de Tarde</option>
             </select>
           </div>
-
-          <div class="card">
-            <h3>🎥 Câmera da Partida</h3>
-            <select id="select-camera" class="custom-select">
-              <option value="broadcast">Transmissão TV (Lateral)</option>
-              <option value="pro">Pro / Terceira Pessoa</option>
-              <option value="top">Tática Aérea</option>
+          <div class="field">
+            <label for="select-camera">Câmera da Partida</label>
+            <select id="select-camera">
+              <option value="broadcast">Transmissão (TV)</option>
+              <option value="pro">Pro (Atrás do Jogador)</option>
+              <option value="top">Tática (Aérea)</option>
             </select>
           </div>
         </div>
-      </section>
-    </main>
+      </div>
+    </div>
   </div>
 
   <!-- HUD DA PARTIDA -->
   <div id="match-hud" class="hidden">
     <div class="scoreboard">
-      <span class="team-tag home">AZUL FC</span>
-      <span id="score-home" class="score">0</span>
-      <span class="divider">x</span>
-      <span id="score-away" class="score">0</span>
-      <span class="team-tag away">RIVAL UNITED</span>
-      <span id="match-clock" class="clock">00:00</span>
+      <span>CASA</span>
+      <span id="score-home">0</span>
+      <span>×</span>
+      <span id="score-away">0</span>
+      <span>FORA</span>
+      <span id="match-clock" class="score-clock">00:00</span>
     </div>
 
     <div class="hud-top-right">
-      <button id="btn-hud-fullscreen" class="hud-mini-btn">⛶</button>
-      <button id="btn-hud-cam" class="hud-mini-btn">🎥 Câmera</button>
-      <button id="btn-exit-match" class="hud-mini-btn danger">Menu</button>
+      <button id="btn-hud-cam" class="icon-btn" type="button">🎥 Câmera</button>
+      <button id="btn-hud-fullscreen" class="icon-btn" type="button">⛶</button>
+      <button id="btn-exit-match" class="icon-btn" type="button">✖ Sair</button>
     </div>
 
-    <div class="mobile-controls">
-      <div id="joystick-zone" class="joystick-base">
-        <div id="joystick-stick" class="joystick-knob"></div>
-      </div>
-      <div class="action-buttons">
-        <button id="btn-pass" class="game-btn pass">PASSE</button>
-        <button id="btn-switch" class="game-btn switch">TROCAR</button>
-        <button id="btn-shoot" class="game-btn shoot">CHUTE</button>
-      </div>
+    <!-- Barra de Força (Chute/Passe) -->
+    <div id="power-bar-container" style="position:fixed; bottom:128px; left:50%; transform:translateX(-50%); width:140px; height:12px; background:rgba(15,23,42,0.85); border:1px solid #38bdf8; border-radius:6px; overflow:hidden; display:none; z-index:40;">
+      <div id="power-bar-fill" style="width:0%; height:100%; background:#22c55e;"></div>
+    </div>
+
+    <!-- Barra de Stamina -->
+    <div style="position:fixed; bottom:14px; left:24px; width:108px; height:8px; background:rgba(15,23,42,0.8); border:1px solid #94a3b8; border-radius:4px; overflow:hidden; z-index:40;">
+      <div id="stamina-bar-fill" style="width:100%; height:100%; background:#38bdf8;"></div>
+    </div>
+
+    <!-- Minimapa / Radar 2D -->
+    <canvas id="minimap-canvas" width="160" height="104" style="position:fixed; bottom:14px; left:50%; transform:translateX(-50%); background:rgba(15,23,42,0.75); border:1px solid rgba(255,255,255,0.35); border-radius:6px; z-index:35; pointer-events:none;"></canvas>
+
+    <!-- Joystick Touch -->
+    <div id="joystick-zone">
+      <div id="joystick-stick"></div>
+    </div>
+
+    <!-- Botões de Ação -->
+    <div class="action-buttons">
+      <button id="btn-switch" class="act-btn" type="button">TROCAR</button>
+      <button id="btn-sprint" class="act-btn" type="button">CORRER</button>
+      <button id="btn-pass" class="act-btn" type="button">PASSE</button>
+      <button id="btn-shoot" class="act-btn" type="button">CHUTE</button>
     </div>
   </div>
 
+  <!-- Three.js + Módulos do Jogo -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script type="module" src="./js/main.js?v=2"></script>
+  <script type="module" src="./js/main.js?v=5"></script>
 </body>
 </html>
