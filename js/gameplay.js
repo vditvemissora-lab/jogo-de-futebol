@@ -18,7 +18,7 @@ export function setupGameplay(entities, camera, onGoalScored) {
     })
   );
   ballMarker.rotation.x = -Math.PI / 2;
-  ballMarker.position.y = 0.05;
+  ballMarker.position.y = 0.15;
   (ballMesh.parent || camera.parent)?.add(ballMarker);
 
   // Redes simples nas balizas esquerda e direita
@@ -125,7 +125,7 @@ export function setupGameplay(entities, camera, onGoalScored) {
   function resetBallToCenter() {
     ballMesh.position.set(0, BALL_RADIUS, 0);
     ballVel.set(0, 0, 0);
-    ballMarker.position.set(0, 0.05, 0);
+    ballMarker.position.set(0, 0.15, 0);
   }
 
   function update(dt) {
@@ -217,10 +217,10 @@ export function setupGameplay(entities, camera, onGoalScored) {
       if (Math.hypot(dx, dz) > 0.3) ap.group.rotation.y = Math.atan2(dx, dz);
       animateLegs(ap, Math.hypot(dx, dz), safeDt);
 
-      // Só chuta se o cooldown estiver zerado (evita bola disparar infinitamente)
+      // Chute mais fraco e cooldown maior para evitar que a bola saia disparada
       if (idx !== 0 && aiKickCooldown <= 0 && ap.group.position.distanceTo(ballMesh.position) < 1.35) {
-        ballVel.set(-16, 2.5, (Math.random() - 0.5) * 8);
-        aiKickCooldown = 0.6;
+        ballVel.set(-8, 1.0, (Math.random() - 0.5) * 4);
+        aiKickCooldown = 1.2;
       }
     });
 
@@ -264,7 +264,7 @@ export function setupGameplay(entities, camera, onGoalScored) {
 
     // Garante que a bola está sempre visível
     ballMesh.visible = true;
-    ballMarker.position.set(ballMesh.position.x, 0.05, ballMesh.position.z);
+    ballMarker.position.set(ballMesh.position.x, 0.15, ballMesh.position.z);
 
     // Segurança caso a bola saia do campo
     if (Math.abs(ballMesh.position.x) > FIELD_W * 0.65 || Math.abs(ballMesh.position.z) > FIELD_H * 0.7) {
