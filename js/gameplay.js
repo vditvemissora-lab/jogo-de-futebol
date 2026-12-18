@@ -22,15 +22,16 @@ export function setupGameplay(entities, camera, onGoalScored) {
   const btnShootEl = document.getElementById('btn-shoot');
   const btnSwitchEl = document.getElementById('btn-switch');
 
+  // Vetores pré-alocados (zero garbage collection / zero gargalo)
   const _kickDir = new THREE.Vector3();
   const _targetCam = new THREE.Vector3();
   const _lookAt = new THREE.Vector3();
 
-  // Escena segura para agregar marcador y redes
+  // Escena segura para marcador da bola e redes
   const sceneRef = ballMesh?.parent || camera?.parent || null;
 
   const ballMarker = new THREE.Mesh(
-    new THREE.RingGeometry(0.36, 0.56, 24),
+    new THREE.RingGeometry(0.36, 0.56, 20),
     new THREE.MeshBasicMaterial({
       color: 0xfacc15,
       side: THREE.DoubleSide,
@@ -69,12 +70,18 @@ export function setupGameplay(entities, camera, onGoalScored) {
   (homePlayers || []).forEach(initPlayerMeta);
   (awayPlayers || []).forEach(initPlayerMeta);
 
+  // Cache de estado para não atualizar o DOM em todo frame (evita gargalo)
+  let lastPossessionState = null;
+
   function hasPossession() {
     return gameState.lastTouchTeam === 'home';
   }
 
   function updateButtonLabels() {
     const hasBall = hasPossession();
+    if (hasBall === lastPossessionState) return;
+    lastPossessionState = hasBall;
+
     if (btnPassEl) {
       btnPassEl.textContent = hasBall ? 'PASSE' : 'PRESSÃO';
       btnPassEl.style.background = hasBall ? 'rgba(22,163,74,0.92)' : 'rgba(234,179,8,0.92)';
@@ -267,12 +274,13 @@ export function setupGameplay(entities, camera, onGoalScored) {
     let bestMate = null;
     let bestScore = -Infinity;
 
-    teamPlayers.forEach((mate, idx) => {
-      if (idx === passerIdx || idx === 0) return;
+    for (let idx = 1; idx < teamPlayers.length; idx++) {
+      if (idx === passerIdx) continue;
+      const mate = teamPlayers[idx];
       const dx = mate.group.position.x - passer.group.position.x;
       const dz = mate.group.position.z - passer.group.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 2.2 || dist > 62) return;
+      if (dist < 2.2 || dist > 62) continue;
 
       const dot = (dx * aimX + dz * aimZ) / dist;
       const forwardBonus = preferForward ? (dx * dirSign > 0 ? 12 : -8) : 0;
@@ -281,7 +289,7 @@ export function setupGameplay(entities, camera, onGoalScored) {
         bestScore = score;
         bestMate = { mate, idx };
       }
-    });
+    }
     return bestMate;
   }
 
@@ -313,21 +321,23 @@ export function setupGameplay(entities, camera, onGoalScored) {
   function getClosestHomeToBall() {
     let closest = 1;
     let minD = Infinity;
-    homePlayers.forEach((hp, i) => {
-      if (i === 0) return;
-      const d = hp.group.position.distanceTo(ballMesh.position);
+    const bx = ballMesh.position.x;
+    const bz = ballMesh.position.z;
+    for (let i = 1; i < homePlayers.length; i++) {
+      const pos = homePlayers[i].group.position;
+      const d = Math.hypot(pos.x - bx, pos.z - bz);
       if (d < minD) {
         minD = d;
         closest = i;
       }
-    });
+    }
     return { idx: closest, dist: minD };
   }
 
   function getBestKicker() {
     const nearest = getClosestHomeToBall();
     const ctrl = homePlayers[gameState.controlledIndex];
-    if (!ctrl || ctrl.group.position.distanceTo(ballMesh.position) > 3.2) {
+    if (!ctrl || Math.hypot(ctrl.group.position.x - ballMesh.position.x, ctrl.group.position.z - ballMesh.position.z) > 3.2) {
       gameState.controlledIndex = nearest.idx;
       refreshPlayerTags?.();
       return homePlayers[nearest.idx];
@@ -460,19 +470,21 @@ export function setupGameplay(entities, camera, onGoalScored) {
     const toMapX = (x) => ((x + FIELD_W / 2) / FIELD_W) * (w - 8) + 4;
     const toMapY = (z) => ((z + FIELD_H / 2) / FIELD_H) * (h - 8) + 4;
 
-    homePlayers.forEach((hp, i) => {
+    for (let i = 0; i < homePlayers.length; i++) {
+      const hp = homePlayers[i];
       minimapCtx.fillStyle = i === gameState.controlledIndex ? '#38bdf8' : '#2563eb';
       minimapCtx.beginPath();
       minimapCtx.arc(toMapX(hp.group.position.x), toMapY(hp.group.position.z), i === gameState.controlledIndex ? 3.5 : 2.5, 0, Math.PI * 2);
       minimapCtx.fill();
-    });
+    }
 
-    awayPlayers.forEach((ap) => {
+    for (let i = 0; i < awayPlayers.length; i++) {
+      const ap = awayPlayers[i];
       minimapCtx.fillStyle = '#ef4444';
       minimapCtx.beginPath();
       minimapCtx.arc(toMapX(ap.group.position.x), toMapY(ap.group.position.z), 2.5, 0, Math.PI * 2);
       minimapCtx.fill();
-    });
+    }
 
     minimapCtx.fillStyle = '#facc15';
     minimapCtx.beginPath();
@@ -499,14 +511,14 @@ export function setupGameplay(entities, camera, onGoalScored) {
     let takerIdx = 0;
     if (type !== 'goal_kick') {
       let minD = Infinity;
-      list.forEach((p, idx) => {
-        if (idx === 0) return;
+      for (let idx = 1; idx < list.length; idx++) {
+        const p = list[idx];
         const d = Math.hypot(p.group.position.x - x, p.group.position.z - z);
         if (d < minD) {
           minD = d;
           takerIdx = idx;
         }
-      });
+      }
     }
     gameState.setPiece.takerIndex = takerIdx;
 
@@ -564,324 +576,4 @@ export function setupGameplay(entities, camera, onGoalScored) {
 
     if (threatIncoming && distToGoal < 15 && Math.abs(dz) > 0.35) {
       gk.torso.rotation.z = THREE.MathUtils.clamp(-dz * 0.45, -0.95, 0.95);
-      gk.leftArm.rotation.x = -2.2;
-      gk.rightArm.rotation.x = -2.2;
-      gk.group.position.y = Math.min(0.65, gk.group.position.y + 4 * safeDt);
-    } else {
-      gk.torso.rotation.z *= 0.8;
-      gk.group.position.y = Math.max(0, gk.group.position.y - 5 * safeDt);
-      animateBody(gk, Math.abs(dz) * speed, safeDt);
-    }
-
-    const dist = Math.hypot(ballMesh.position.x - gk.group.position.x, ballMesh.position.z - gk.group.position.z);
-    if (dist < 2.9 && ballMesh.position.y <= 3.0) {
-      const clearDir = team === 'home' ? 1 : -1;
-      const sideSign = ballMesh.position.z >= gk.group.position.z ? 1 : -1;
-      gk.kickTimer = 0.28;
-      if (threatIncoming) ballVel.set(clearDir * 14, 4.2, sideSign * 17);
-      else ballVel.set(clearDir * 24, 6.5, (Math.random() - 0.5) * 14);
-      gameState.lastTouchTeam = team;
-      aiKickCooldown = 0.48;
-    }
-  }
-
-  function movePlayerToward(p, targetX, targetZ, maxSpeed, safeDt) {
-    const dx = targetX - p.group.position.x;
-    const dz = targetZ - p.group.position.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > 0.35) {
-      const stepSpeed = Math.min(maxSpeed, dist * 3.8);
-      p.vx = (dx / dist) * stepSpeed;
-      p.vz = (dz / dist) * stepSpeed;
-      p.group.position.x = THREE.MathUtils.clamp(p.group.position.x + p.vx * safeDt, -FIELD_W / 2 + 1, FIELD_W / 2 - 1);
-      p.group.position.z = THREE.MathUtils.clamp(p.group.position.z + p.vz * safeDt, -FIELD_H / 2 + 1, FIELD_H / 2 - 1);
-      p.group.rotation.y = Math.atan2(p.vx, p.vz);
-      animateBody(p, stepSpeed, safeDt);
-    } else {
-      p.vx *= 0.7;
-      p.vz *= 0.7;
-      animateBody(p, 0, safeDt);
-    }
-  }
-
-  function getSectorTarget(p, idx, isHome, isAttacking) {
-    const dir = isHome ? 1 : -1;
-    const bx = ballMesh.position.x;
-    const bz = ballMesh.position.z;
-    let tx = p.homePos.x;
-    let tz = p.homePos.z;
-
-    if (idx >= 1 && idx <= 4) {
-      tx = p.homePos.x + bx * 0.22;
-      tx = isHome ? Math.min(tx, -2) : Math.max(tx, 2);
-      tz = p.homePos.z * 0.85 + bz * 0.28;
-    } else if (idx >= 5 && idx <= 7) {
-      tx = p.homePos.x + bx * 0.42 + (isAttacking ? dir * 5 : dir * -4);
-      tz = p.homePos.z + bz * 0.35;
-    } else {
-      tx = p.homePos.x + bx * 0.38 + (isAttacking ? dir * 12 : dir * -2);
-      tx = isHome ? Math.max(tx, -12) : Math.min(tx, 12);
-      tz = p.homePos.z * 1.05 + bz * 0.22;
-    }
-
-    return {
-      x: THREE.MathUtils.clamp(tx, -FIELD_W / 2 + 4, FIELD_W / 2 - 4),
-      z: THREE.MathUtils.clamp(tz, -FIELD_H / 2 + 3, FIELD_H / 2 - 3)
-    };
-  }
-
-  function updateCamera(ctrl) {
-    if (gameState.cameraMode === 'broadcast') {
-      _targetCam.set(ballMesh.position.x * 0.85, 28, 42 + Math.abs(ballMesh.position.z) * 0.2);
-      camera.position.lerp(_targetCam, 0.1);
-      _lookAt.set(ballMesh.position.x * 0.9, 0.6, ballMesh.position.z * 0.65);
-      camera.lookAt(_lookAt);
-    } else if (gameState.cameraMode === 'pro' && ctrl) {
-      _targetCam.set(ctrl.group.position.x - 15, 9.5, ctrl.group.position.z);
-      camera.position.lerp(_targetCam, 0.12);
-      _lookAt.set(ballMesh.position.x + 6, 1.2, ballMesh.position.z);
-      camera.lookAt(_lookAt);
-    } else {
-      _targetCam.set(ballMesh.position.x * 0.72, 54, 12);
-      camera.position.lerp(_targetCam, 0.1);
-      _lookAt.set(ballMesh.position.x * 0.72, 0, ballMesh.position.z * 0.5);
-      camera.lookAt(_lookAt);
-    }
-  }
-
-  function update(dt) {
-    const safeDt = Math.min(Math.max(dt, 0.001), 0.05);
-    let ctrl = homePlayers[gameState.controlledIndex];
-
-    updateButtonLabels();
-
-    if (chargeMode) {
-      chargePower = Math.min(1, chargePower + safeDt * 1.45);
-      if (powerBarFill) {
-        powerBarFill.style.width = `${Math.round(chargePower * 100)}%`;
-        powerBarFill.style.background = chargePower > 0.8 ? '#ef4444' : chargePower > 0.45 ? '#facc15' : '#22c55e';
-      }
-    }
-
-    if (gameState.phase === 'goal') {
-      gameState.setPiece.timer -= safeDt;
-      ballVel.multiplyScalar(Math.pow(0.15, safeDt));
-      ballMesh.position.addScaledVector(ballVel, safeDt);
-      const maxBack = FIELD_W / 2 + 1.9;
-      if (ballMesh.position.x > maxBack) { ballMesh.position.x = maxBack; ballVel.x *= -0.25; }
-      if (ballMesh.position.x < -maxBack) { ballMesh.position.x = -maxBack; ballVel.x *= -0.25; }
-      ballMesh.position.z = THREE.MathUtils.clamp(ballMesh.position.z, -3.3, 3.3);
-      ballMesh.position.y = Math.max(BALL_RADIUS, Math.min(2.2, ballMesh.position.y));
-      ballMarker.position.set(ballMesh.position.x, 0.12, ballMesh.position.z);
-      updateCamera(ctrl);
-      if (gameState.setPiece.timer <= 0) {
-        applyFormation?.(gameState.formation);
-        resetBallToCenter();
-      }
-      return;
-    }
-
-    if (gameState.phase === 'throw_in' || gameState.phase === 'corner' || gameState.phase === 'goal_kick') {
-      ballMarker.position.set(ballMesh.position.x, 0.12, ballMesh.position.z);
-      gameState.setPiece.timer -= safeDt;
-      if (gameState.setPiece.team === 'away' && gameState.setPiece.timer <= 0) {
-        executeSetPiece(true);
-      }
-      updateCamera(ctrl);
-      return;
-    }
-
-    if (aiKickCooldown > 0) aiKickCooldown -= safeDt;
-
-    if (ctrl && ctrl.tackleTimer <= 0) {
-      const ctrlDist = ctrl.group.position.distanceTo(ballMesh.position);
-      if (ctrlDist > 3.5) {
-        const nearest = getClosestHomeToBall();
-        if (nearest.dist < ctrlDist - 1.8) {
-          gameState.controlledIndex = nearest.idx;
-          ctrl = homePlayers[nearest.idx];
-          refreshPlayerTags?.();
-        }
-      }
-    }
-
-    if (ctrl && ctrl.tackleTimer > 0) {
-      ctrl.group.position.x = THREE.MathUtils.clamp(ctrl.group.position.x + ctrl.vx * safeDt, -FIELD_W / 2, FIELD_W / 2);
-      ctrl.group.position.z = THREE.MathUtils.clamp(ctrl.group.position.z + ctrl.vz * safeDt, -FIELD_H / 2, FIELD_H / 2);
-      ctrl.vx *= Math.pow(0.2, safeDt);
-      ctrl.vz *= Math.pow(0.2, safeDt);
-      animateBody(ctrl, 0, safeDt);
-    } else if (ctrl && isPressing && !hasPossession()) {
-      const dx = ballMesh.position.x - ctrl.group.position.x;
-      const dz = ballMesh.position.z - ctrl.group.position.z;
-      const dist = Math.hypot(dx, dz);
-      movePlayerToward(ctrl, ballMesh.position.x, ballMesh.position.z, 17.5, safeDt);
-      if (dist < 1.8) {
-        ballVel.set((dx / (dist || 1)) * 10, 0.4, (dz / (dist || 1)) * 10);
-        gameState.lastTouchTeam = 'home';
-        aiKickCooldown = 0.35;
-      }
-    } else {
-      let mx = inputVec.x;
-      let mz = inputVec.z;
-      if (keys['ArrowUp'] || keys['KeyW']) mz = -1;
-      if (keys['ArrowDown'] || keys['KeyS']) mz = 1;
-      if (keys['ArrowLeft'] || keys['KeyA']) mx = -1;
-      if (keys['ArrowRight'] || keys['KeyD']) mx = 1;
-
-      const moveMag = Math.hypot(mx, mz);
-      if (ctrl && moveMag > 0.1) {
-        mx /= moveMag;
-        mz /= moveMag;
-        let speed = 15;
-        if (isSprinting && ctrl.stamina > 5) {
-          speed = 20.5;
-          ctrl.stamina = Math.max(0, ctrl.stamina - 28 * safeDt);
-        } else {
-          ctrl.stamina = Math.min(100, ctrl.stamina + 14 * safeDt);
-        }
-        ctrl.vx = mx * speed;
-        ctrl.vz = mz * speed;
-        ctrl.group.position.x = THREE.MathUtils.clamp(ctrl.group.position.x + ctrl.vx * safeDt, -FIELD_W / 2, FIELD_W / 2);
-        ctrl.group.position.z = THREE.MathUtils.clamp(ctrl.group.position.z + ctrl.vz * safeDt, -FIELD_H / 2, FIELD_H / 2);
-        ctrl.group.rotation.y = Math.atan2(mx, mz);
-        animateBody(ctrl, speed, safeDt);
-
-        if (ctrl.group.position.distanceTo(ballMesh.position) < 1.45 && ballMesh.position.y < 1.0) {
-          ballMesh.position.x = ctrl.group.position.x + mx * 0.72;
-          ballMesh.position.z = ctrl.group.position.z + mz * 0.72;
-          ballVel.set(mx * (speed * 0.68), 0, mz * (speed * 0.68));
-          gameState.lastTouchTeam = 'home';
-        }
-      } else if (ctrl) {
-        ctrl.vx = 0;
-        ctrl.vz = 0;
-        ctrl.stamina = Math.min(100, ctrl.stamina + 20 * safeDt);
-        animateBody(ctrl, 0, safeDt);
-      }
-    }
-
-    if (ctrl && staminaBarFill) {
-      staminaBarFill.style.width = `${Math.round(ctrl.stamina)}%`;
-      staminaBarFill.style.background = ctrl.stamina < 25 ? '#ef4444' : '#38bdf8';
-    }
-
-    updateGoalkeeper(homePlayers[0], 'home', safeDt);
-    updateGoalkeeper(awayPlayers[0], 'away', safeDt);
-
-    const homeAttacking = hasPossession();
-    homePlayers.forEach((hp, idx) => {
-      if (idx === 0 || idx === gameState.controlledIndex) return;
-      const t = getSectorTarget(hp, idx, true, homeAttacking);
-      movePlayerToward(hp, t.x, t.z, homeAttacking ? 9.6 : 8.5, safeDt);
-    });
-
-    const awayAttacking = !homeAttacking;
-    let chaserIdx = 1;
-    let coverIdx = 2;
-    let bestD = Infinity;
-    let secondD = Infinity;
-    awayPlayers.forEach((ap, idx) => {
-      if (idx === 0) return;
-      const d = ap.group.position.distanceTo(ballMesh.position);
-      if (d < bestD) { secondD = bestD; coverIdx = chaserIdx; bestD = d; chaserIdx = idx; }
-      else if (d < secondD) { secondD = d; coverIdx = idx; }
-    });
-
-    awayPlayers.forEach((ap, idx) => {
-      if (idx === 0) return;
-      let targetX, targetZ, spd;
-      if (idx === chaserIdx) { targetX = ballMesh.position.x; targetZ = ballMesh.position.z; spd = 11.2; }
-      else if (idx === coverIdx && !awayAttacking) { targetX = ballMesh.position.x + 8.5; targetZ = ballMesh.position.z * 0.72; spd = 9.4; }
-      else { const t = getSectorTarget(ap, idx, false, awayAttacking); targetX = t.x; targetZ = t.z; spd = 8.9; }
-      movePlayerToward(ap, targetX, targetZ, spd, safeDt);
-
-      if (ap.group.position.distanceTo(ballMesh.position) < 1.5 && aiKickCooldown <= 0) {
-        const distToHomeGoal = Math.hypot(-FIELD_W / 2 - ap.group.position.x, -ap.group.position.z);
-        const pressured = ctrl && ctrl.group.position.distanceTo(ap.group.position) < 7.0;
-        if (distToHomeGoal < 28) {
-          ap.kickTimer = 0.28;
-          const aimZ = (Math.random() - 0.5) * 6.0;
-          _kickDir.set(-FIELD_W / 2 - ap.group.position.x, 0.28, aimZ - ap.group.position.z).normalize();
-          ballVel.copy(_kickDir).multiplyScalar(30);
-          gameState.lastTouchTeam = 'away';
-          aiKickCooldown = 0.9;
-        } else if (pressured || Math.random() < 0.04) {
-          executePassFromPlayer('away', idx, -1, (Math.random() - 0.5) * 0.85, 22, 0.22, true);
-        } else {
-          ballVel.set(-10.5, 0, (Math.random() - 0.5) * 2.5);
-          gameState.lastTouchTeam = 'away';
-          aiKickCooldown = 0.35;
-        }
-      }
-    });
-
-    if (!Number.isFinite(ballMesh.position.x) || !Number.isFinite(ballMesh.position.y) || !Number.isFinite(ballMesh.position.z) ||
-        !Number.isFinite(ballVel.x) || !Number.isFinite(ballVel.y) || !Number.isFinite(ballVel.z)) {
-      resetBallToCenter();
-      return;
-    }
-
-    if (ballVel.length() > 40) ballVel.setLength(40);
-    ballMesh.position.addScaledVector(ballVel, safeDt);
-    ballMesh.rotation.x += ballVel.z * safeDt * 2.6;
-    ballMesh.rotation.z -= ballVel.x * safeDt * 2.6;
-
-    const onGround = ballMesh.position.y <= BALL_RADIUS + 0.05;
-    const friction = Math.pow(onGround ? 0.25 : 0.78, safeDt);
-    ballVel.x *= friction;
-    ballVel.z *= friction;
-
-    if (ballMesh.position.y > BALL_RADIUS || ballVel.y > 0.05) {
-      ballVel.y -= 18.5 * safeDt;
-      if (ballMesh.position.y <= BALL_RADIUS && ballVel.y < 0) {
-        ballMesh.position.y = BALL_RADIUS;
-        ballVel.y = Math.abs(ballVel.y) > 1.8 ? -ballVel.y * 0.56 : 0;
-      }
-    } else {
-      ballMesh.position.y = BALL_RADIUS;
-      ballVel.y = 0;
-    }
-
-    if (Math.abs(ballMesh.position.x) > FIELD_W / 2) {
-      const scoredSide = ballMesh.position.x > 0 ? 'home' : 'away';
-      const defendingTeam = ballMesh.position.x < 0 ? 'home' : 'away';
-      const attackingTeam = defendingTeam === 'home' ? 'away' : 'home';
-      if (Math.abs(ballMesh.position.z) < 3.66 && ballMesh.position.y <= 2.5) {
-        onGoalScored(scoredSide);
-        gameState.phase = 'goal';
-        gameState.setPiece.timer = 1.4;
-        return;
-      } else if (gameState.lastTouchTeam === defendingTeam) {
-        const cx = defendingTeam === 'home' ? -FIELD_W / 2 + 0.6 : FIELD_W / 2 - 0.6;
-        const cz = ballMesh.position.z >= 0 ? FIELD_H / 2 - 0.6 : -FIELD_H / 2 + 0.6;
-        startSetPiece('corner', attackingTeam, cx, cz);
-        return;
-      } else {
-        const gx = defendingTeam === 'home' ? -FIELD_W / 2 + 5.5 : FIELD_W / 2 - 5.5;
-        startSetPiece('goal_kick', defendingTeam, gx, 0);
-        return;
-      }
-    }
-
-    if (Math.abs(ballMesh.position.z) > FIELD_H / 2) {
-      const tx = THREE.MathUtils.clamp(ballMesh.position.x, -FIELD_W / 2 + 2, FIELD_W / 2 - 2);
-      const tz = Math.sign(ballMesh.position.z) * (FIELD_H / 2);
-      const throwTeam = gameState.lastTouchTeam === 'home' ? 'away' : 'home';
-      startSetPiece('throw_in', throwTeam, tx, tz);
-      return;
-    }
-
-    ballMarker.position.set(ballMesh.position.x, 0.12, ballMesh.position.z);
-
-    minimapTimer += safeDt;
-    if (minimapTimer >= 0.1) {
-      minimapTimer = 0;
-      drawMinimap();
-    }
-
-    updateCamera(ctrl);
-  }
-
-  return { update, resetBallToCenter };
-}
+      gk.leftArm.rotation.x =
